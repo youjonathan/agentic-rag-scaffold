@@ -1,0 +1,57 @@
+$ python scripts/run_eval.py run --corpus corpora/demo/corpus.toml --retrieval-only --out runs/demo-retrieval.jsonl
+date: 2026-11-13 00:18 PST
+commit: 47c8115
+
+single-rmf-core-functions: done 3.7s
+single-rmf-release-date: done 2.4s
+single-rmf-voluntary: done 3.6s
+single-rmf-risk-tolerance: done 2.7s
+single-genai-risk-count: done 3.0s
+single-genai-monocultures: done 4.7s
+single-bias-categories: done 4.6s
+single-xai-accuracy: done 3.9s
+single-plan-draft-comments: done 3.8s
+multi-genai-confabulation-characteristics: done 4.7s
+multi-profile-definition-compare: done 3.4s
+multi-explainability-tier-and-document: done 4.2s
+multi-bias-challenge-areas: done 5.1s
+multi-named-authors-xai-accuracy: done 4.9s
+list-published-2024: skipped 0.0s
+list-faq-documents: skipped 0.0s
+list-oldest-document: skipped 0.0s
+list-individual-authors: skipped 0.0s
+follow-core-cross-cutting: done 3.3s
+follow-knowledge-limits: done 3.9s
+follow-confabulation-cause: done 3.2s
+notcovered-singapore-framework: skipped 0.0s
+notcovered-rmf-2-release: skipped 0.0s
+notcovered-rmf-funding: skipped 0.0s
+notcovered-california-law: skipped 0.0s
+run file: runs/demo-retrieval.jsonl
+
+run: 20261113T081842Z  corpus demo  commit 47c8115  retrieval only
+   25 entries (single_passage 9, multi_step 5, document_list 4, follow_up 3, not_covered 4)
+   answer -, judge -, embedding local/BAAI/bge-small-en-v1.5, rerank local/Xenova/ms-marco-MiniLM-L-6-v2, evaluation set 0719c7026bb0
+
+Overall (passed/entries the score applies to)
+  retrieved a source from an expected document  17/17
+  retrieved an expected passage                 13/17
+
+single_passage (9 entries)
+  retrieved a source from an expected document  9/9
+  retrieved an expected passage                 7/9
+
+multi_step (5 entries)
+  retrieved a source from an expected document  5/5
+  retrieved an expected passage                 3/5
+
+follow_up (3 entries)
+  retrieved a source from an expected document  3/3
+  retrieved an expected passage                 3/3
+
+Counts
+  entries errored          0/25
+    of which judge errors  0/25
+  entries skipped          8/25
+  rerank degraded          0/17
+

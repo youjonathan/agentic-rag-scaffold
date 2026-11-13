@@ -1,0 +1,68 @@
+date: 2026-11-13 00:18 PST
+commit: 47c8115
+
+$ python scripts/search.py --corpus corpora/demo/corpus.toml "What four functions make up the AI RMF Core?"
+1. score=9.9384  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | AI RMF Core  | p. 20 (PDF p. 25)
+   The AI RMF Core provides outcomes and actions that enable dialogue, understanding, and activities to manage AI risks and responsibly develop trustworthy AI systems. As illustrated in Figure5, the Core
+2. score=5.1492  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Executive Summary  | p. 3 (PDF p. 8)
+   Part 2 comprises the “Core” of the Framework. It describes four specific functions to help organizations address the risks of AI systems in practice. These functions – GOVERN, MAP, MEASURE, and MANAGE
+3. score=4.7485  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | AI RMF Core  | pp. 20–21 (PDF pp. 25–26)
+   Risk management should be continuous, timely, and performed throughout the AI system lifecycle dimensions. AI RMF Core functions should be carried out in a way that reflects diverse and multidisciplin
+4. score=4.4159  Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile  | 3. Suggested Actions to Manage GAI Risks  | PDF p. 19
+   Obscene, Degrading, and/or GV-1.3- 004 Obtain input from stakeholder communities to identify unacceptable use, in accordance with activities in the AI RMF Map function. Abusive Content; Harmful Bias a
+5. score=4.3284  Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile  | 3. Suggested Actions to Manage GAI Risks  | PDF p. 17
+   • Action ID: Each Action ID corresponds to the relevant AI RMF function and subcategory (e.g., GV- 1.1- 001 corresponds to the first suggested action for Govern 1.1, GV-1.1- 002 corresponds to the sec
+6. score=4.1647  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Appendix C: AI Risk Management and Human-AI Interaction  | p. 41 (PDF p. 46)
+   The GOVERN and MAP functions describe the importance of interdisciplinarity and demographically diverse teams and utilizing feedback from potentially impacted individuals and communities. AI actors ca
+7. score=3.6070  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Audience  | p. 10 (PDF p. 15)
+   Successful risk management depends upon a sense of collective responsibility among AI actors shown in Figure3. The AI RMF functions, described in Section5, require diverse perspectives, disciplines, p
+8. score=3.5419  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Executive Summary  | p. 1 (PDF p. 6)
+   The AI RMF refers to an AI system as an engineered or machine-based system that can, for a given set of objectives, generate outputs such as predictions, recommendations, or decisions influencing real
+9. score=3.4307  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | AI RMF Profiles  | p. 33 (PDF p. 38)
+   AI RMF use-case profiles are implementations of the AI RMF functions, categories, and subcategories for a specific setting or application based on the requirements, risk tolerance, and resources of th
+10. score=3.1263  Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile  | 1. Introduction  | PDF p. 5
+   This document is a cross -sectoral profile of and companion resource for the AI Risk Management Framework (AI RMF 1.0) for Generative AI,1 pursuant to President Biden’s Executive Order (EO) 14110 on S
+
+$ python scripts/search.py --corpus corpora/demo/corpus.toml "How does NISTIR 8312 distinguish explanation accuracy from decision accuracy?"
+1. score=5.2652  Four Principles of Explainable Artificial Intelligence  | Explanation Accuracy  | p. 4 (PDF p. 11)
+   Together, the Explanation and Meaningful principles only call for a system to produce explanations that are intelligible to the intended audience. These two principles do not require that an explanati
+2. score=2.4596  Four Principles of Explainable Artificial Intelligence  | Explanation Accuracy  | p. 20 (PDF p. 27)
+   Based on our definition of explanation accuracy, these findings do not support the idea that humans reliably meet this criteria. As is the case with algorithms, human decision accuracy and explanation
+3. score=2.4510  Four Principles of Explainable Artificial Intelligence  | Evaluating Explanation Accuracy  | pp. 17–18 (PDF pp. 24–25)
+   Explanation accuracy is closely related to work on “fidelity”. Several studies have evaluated explanation fidelity [87, 110]. One way this has been tested is to simulate models by using the system out
+4. score=0.8324  Four Principles of Explainable Artificial Intelligence  | Adversarial Attacks on Explainability  | p. 15 (PDF p. 22)
+   Explanation accuracy (Principle 3) is an important component of explanations. Sometimes, if an explanation does not have 100 percent explanation accuracy, it can be exploited by adversaries who manipu
+5. score=0.4738  Four Principles of Explainable Artificial Intelligence  | Explanation Accuracy  | p. 20 (PDF p. 27)
+   This principle states that a system’s explanation correctly reflects its reasons for generating a certain output and/or accurately reflects its process. For humans, this is analogous to an explanation
+6. score=0.3953  Four Principles of Explainable Artificial Intelligence  | Body  | p. 1 (PDF p. 2)
+   NISTIR 8312
+7. score=0.3953  Four Principles of Explainable Artificial Intelligence  | Body  | PDF p. 1
+   NISTIR 8312
+8. score=0.1654  Four Principles of Explainable Artificial Intelligence  | Body  | p. ii (PDF p. 5)
+   Explanation Accuracy: An explanation correctly reflects the reason for generating the output and/or accurately reflects the system’s process.
+9. score=0.1654  Four Principles of Explainable Artificial Intelligence  | Four Principles of Explainable AI  | p. 3 (PDF p. 10)
+   Explanation Accuracy: An explanation correctly reflects the reason for generating the output and/or accurately reflects the system’s process.
+10. score=0.0962  Four Principles of Explainable Artificial Intelligence  | Knowledge Limits  | p. 21 (PDF p. 28)
+   For a variety of judgments and decisions, people often know when they have made errors, even in the absence of feedback [148]. To use eyewitness testimony as a relevant example: although confidence an
+
+$ python scripts/search.py --corpus corpora/demo/corpus.toml "Will organizations be required to use the AI Risk Management Framework?"
+1. score=8.2489  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Organizational Integration and Management of Risk  | p. 9 (PDF p. 14)
+   Organizations need to establish and maintain the appropriate accountability mechanisms, roles and responsibilities, culture, and incentive structures for risk management to be effective. Use of the AI
+2. score=7.5233  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Risk Prioritization  | p. 7 (PDF p. 12)
+   Actionable risk management efforts lay out clear guidelines for assessing trustworthiness of each AI system an organization develops or deploys. Policies and resources should be The Framework is inten
+3. score=7.4355  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Appendix D: Attributes of the AI RMF  | p. 42 (PDF p. 47)
+   5.Be easily usable and fit well with other aspects of risk management. Use of the Framework should be intuitive and readily adaptable as part of an organization’s broader risk management strategy and 
+4. score=6.9662  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Appendix C: AI Risk Management and Human-AI Interaction  | p. 40 (PDF p. 45)
+   Organizations that design, develop, or deploy AI systems for use in operational settings may enhance their AI risk management by understanding current limitations of human- AI interaction. The AI RMF 
+5. score=6.9201  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Effectiveness of the AI RMF  | p. 19 (PDF p. 24)
+   Organizations and other users of the Framework are encouraged to periodically evaluate whether the AI RMF has improved their ability to manage AI risks, including but not limited to their policies, pr
+6. score=6.5251  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Understanding and Addressing Risks, Impacts, and Harms  | p. 4 (PDF p. 9)
+   While risk management processes generally address negative impacts, this Framework offers approaches to minimize anticipated negative impacts of AI systems and identify opportunities to maximize posit
+7. score=6.4212  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Organizational Integration and Management of Risk  | p. 8 (PDF p. 13)
+   AI risks should not be considered in isolation. Different AI actors have different responsibilities and awareness depending on their roles in the lifecycle. For example, organizations developing an AI
+8. score=6.3138  A Plan for Global Engagement on AI Standards  | 4.1. Urgently needed and ready for standardization  | PDF p. 15
+   • Risk-based management of AI systems. Existing frameworks (NIST AI RMF) and standards (ISO/IEC 23894:2023, ISO/IEC 42001) provide an important basis for risk -based management of AI systems. Such pro
+9. score=6.2513  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Map  | p. 25 (PDF p. 30)
+   After completing the MAP function, Framework users should have sufficient contextual knowledge about AI system impacts to inform an initial go/no-go decision about whether to design, develop, or deplo
+10. score=6.1654  AI Risk Management Framework FAQs  | What is the AI Risk Management Framework (AI RMF)?
+   The Framework is intended to help developers, users and evaluators of AI systems better manage AI risks which could affect individuals, organizations, society, or the environment. It aims to foster th

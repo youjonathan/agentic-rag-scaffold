@@ -1,0 +1,23 @@
+import pytest
+from answer_fakes import make_ops
+
+from src.answer.loop import run_conversation_stream
+
+
+@pytest.fixture
+def ops():
+    return make_ops()
+
+
+@pytest.fixture
+def run(demo_config, ops):
+    """`run(client, messages=None, **kw)` -> the list of events from one turn. Retrieval
+    and catalog are fakes; the Qdrant client is a placeholder the fakes ignore."""
+
+    def go(client, messages=None, **kw):
+        kw.setdefault("ops", ops)
+        kw.setdefault("qdrant_client", object())
+        messages = messages or [{"role": "user", "content": "What is risk?"}]
+        return list(run_conversation_stream(messages, demo_config, client=client, **kw))
+
+    return go

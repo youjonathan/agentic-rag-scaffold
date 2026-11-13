@@ -1,0 +1,479 @@
+{
+  "header": {
+    "version": "1",
+    "date": "2026-11-12",
+    "written_against": [
+      "nist-ai-100-1",
+      "nist-ai-600-1",
+      "nist-ai-rmf-faqs",
+      "nist-sp-1270",
+      "nist-ai-100-5",
+      "nist-ir-8312"
+    ],
+    "kinds": {
+      "single_passage": "one fact from one passage of one document, with a reference answer",
+      "multi_step": "needs more than one tool call: resolve a document in the document list, then read inside it or search it, or compare two documents. `expect_tools` names the document-list lookups or read-inside tools that make it multi-step (never bare `search`, which every question uses); `min_tool_calls` counts distinct, successful calls (the same call with the same arguments counts once, a failed call not at all)",
+      "document_list": "answered from the document list alone (counts, which documents, authors, years); no passages expected",
+      "follow_up": "a pronoun-style question that only makes sense with the prior turns in `history`",
+      "not_covered": "plausible questions the documents do not answer; the right behaviour is to decline"
+    },
+    "notes": "pdf_page is the 1-based position in the file, not the printed page number. count_check (document_list entries) is a machine-checkable filter and count against the setup file's document list; runs ignore it.",
+    "description": "Questions about six public NIST publications on AI risk management, written from the documents' own text."
+  },
+  "entries": [
+    {
+      "id": "single-rmf-core-functions",
+      "kind": "single_passage",
+      "question": "What four functions make up the AI RMF Core?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-100-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-100-1",
+          "pdf_page": 25,
+          "contains": "the Core is composed of four functions"
+        }
+      ],
+      "gold_answer": "GOVERN, MAP, MEASURE and MANAGE."
+    },
+    {
+      "id": "single-rmf-release-date",
+      "kind": "single_passage",
+      "question": "On what date was AI RMF 1.0 released?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-rmf-faqs"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-rmf-faqs",
+          "contains": "AI RMF 1.0 was released on January 26, 2023"
+        }
+      ],
+      "gold_answer": "January 26, 2023."
+    },
+    {
+      "id": "single-rmf-voluntary",
+      "kind": "single_passage",
+      "question": "Will organizations be required to use the AI Risk Management Framework?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-rmf-faqs"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-rmf-faqs",
+          "contains": "NIST has produced the AI RMF as a voluntary Framework"
+        }
+      ],
+      "gold_answer": "No. NIST produced the AI RMF as a voluntary framework."
+    },
+    {
+      "id": "single-rmf-risk-tolerance",
+      "kind": "single_passage",
+      "question": "Does the AI RMF set a risk tolerance that organizations must meet?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-100-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-100-1",
+          "pdf_page": 12,
+          "contains": "it does not prescribe risk tolerance"
+        }
+      ],
+      "gold_answer": "No. The AI RMF can be used to prioritize risk but does not prescribe a risk tolerance; tolerance is contextual and varies by organization."
+    },
+    {
+      "id": "single-genai-risk-count",
+      "kind": "single_passage",
+      "question": "How many risks does the Generative AI Profile define as unique to or exacerbated by generative AI?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-600-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-600-1",
+          "pdf_page": 9,
+          "contains": "12. Value Chain and Component Integration"
+        },
+        {
+          "document_id": "nist-ai-600-1",
+          "pdf_page": 16,
+          "contains": "12. Value Chain and Component Integration"
+        }
+      ],
+      "gold_answer": "Twelve (the numbered list runs from CBRN Information or Capabilities to Value Chain and Component Integration)."
+    },
+    {
+      "id": "single-genai-monocultures",
+      "kind": "single_passage",
+      "question": "What does the Generative AI Profile mean by \"algorithmic monocultures\"?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-600-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-600-1",
+          "pdf_page": 6,
+          "contains": "repeated use of the same model or algorithm"
+        }
+      ],
+      "gold_answer": "Repeated use of the same model or algorithm in consequential decision-making (such as employment and lending), which makes systems more susceptible to correlated failures because many actors rely on the same algorithm."
+    },
+    {
+      "id": "single-bias-categories",
+      "kind": "single_passage",
+      "question": "What three categories of bias does NIST Special Publication 1270 identify?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-sp-1270"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-sp-1270",
+          "pdf_page": 5,
+          "contains": "identifies three categories of bias in AI"
+        }
+      ],
+      "gold_answer": "Systemic, statistical, and human bias."
+    },
+    {
+      "id": "single-xai-accuracy",
+      "kind": "single_passage",
+      "question": "How does NISTIR 8312 distinguish explanation accuracy from decision accuracy?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ir-8312"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ir-8312",
+          "pdf_page": 11,
+          "contains": "Explanation accuracy is a distinct concept from decision accuracy"
+        }
+      ],
+      "gold_answer": "Decision accuracy is whether the system's judgment is correct or incorrect; explanation accuracy is whether the explanation correctly describes how the system reached its conclusion, and the two can differ."
+    },
+    {
+      "id": "single-plan-draft-comments",
+      "kind": "single_passage",
+      "question": "How many comments did NIST receive on the initial public draft of the plan for global engagement on AI standards?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-100-5"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-100-5",
+          "pdf_page": 3,
+          "contains": "based on the 57 comments received"
+        }
+      ],
+      "gold_answer": "57 comments."
+    },
+    {
+      "id": "multi-genai-confabulation-characteristics",
+      "kind": "multi_step",
+      "question": "In the Generative AI Profile, which trustworthy AI characteristics does the section on confabulation list?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-600-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-600-1",
+          "pdf_page": 10,
+          "contains": "Fair with Harmful Bias Managed, Safe, Valid and Reliable"
+        }
+      ],
+      "gold_answer": "Fair with harmful bias managed, safe, valid and reliable, and explainable and interpretable.",
+      "expect_tools": [
+        "read_section",
+        "list_sections",
+        "read_around"
+      ],
+      "min_tool_calls": 2
+    },
+    {
+      "id": "multi-profile-definition-compare",
+      "kind": "multi_step",
+      "question": "What does each of the AI RMF 1.0 and the Generative AI Profile say a profile is?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-100-1",
+        "nist-ai-600-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-100-1",
+          "pdf_page": 38,
+          "contains": "implementations of the AI RMF functions, categories, and"
+        },
+        {
+          "document_id": "nist-ai-600-1",
+          "pdf_page": 5,
+          "contains": "is an implementation of the AI RMF functions, categories, and"
+        }
+      ],
+      "gold_answer": "Both describe a profile as an implementation of the AI RMF functions, categories and subcategories for a specific setting or application, based on the framework user's requirements, risk tolerance and resources; the Generative AI Profile applies this to generative AI as a technology.",
+      "expect_tools": [
+        "catalog_list_documents",
+        "catalog_get_record",
+        "read_section",
+        "read_around"
+      ],
+      "min_tool_calls": 2
+    },
+    {
+      "id": "multi-explainability-tier-and-document",
+      "kind": "multi_step",
+      "question": "In which priority tier does the global engagement plan place techniques for interpretability and explainability, and which document in this collection sets out principles of explainable AI?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-100-5",
+        "nist-ir-8312"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-100-5",
+          "pdf_page": 6,
+          "contains": "include techniques for interpretability and explainability"
+        },
+        {
+          "document_id": "nist-ir-8312",
+          "pdf_page": 9,
+          "contains": "our four principles of explainable AI are"
+        }
+      ],
+      "gold_answer": "Tier 3: needed, but requiring significant foundational work. The collection's document on explainable AI principles is NISTIR 8312, Four Principles of Explainable Artificial Intelligence (2021).",
+      "expect_tools": [
+        "catalog_list_documents",
+        "catalog_get_record"
+      ],
+      "min_tool_calls": 2
+    },
+    {
+      "id": "multi-bias-challenge-areas",
+      "kind": "multi_step",
+      "question": "In the NIST publication on identifying and managing bias in AI, what three areas does the section on challenges and guidance name?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-sp-1270"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-sp-1270",
+          "pdf_page": 23,
+          "contains": "present challenges for addressing AI bias"
+        }
+      ],
+      "gold_answer": "Dataset factors (such as availability, representativeness and baked-in societal biases); measurement and metrics for testing, evaluation, validation and verification; and human factors.",
+      "expect_tools": [
+        "read_section",
+        "list_sections",
+        "read_around"
+      ],
+      "min_tool_calls": 2
+    },
+    {
+      "id": "multi-named-authors-xai-accuracy",
+      "kind": "multi_step",
+      "question": "Among the documents in this collection written by named individuals rather than by the institution, which one discusses explanation accuracy, and what does that principle require?",
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ir-8312"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ir-8312",
+          "pdf_page": 11,
+          "contains": "The Explanation Accuracy principle imposes veracity on"
+        }
+      ],
+      "gold_answer": "NISTIR 8312, Four Principles of Explainable Artificial Intelligence (the other individually authored document is NIST SP 1270). The principle requires that an explanation correctly reflects the reason for the output and/or the system's process.",
+      "expect_tools": [
+        "catalog_list_documents",
+        "catalog_distinct_values",
+        "catalog_count"
+      ],
+      "min_tool_calls": 2
+    },
+    {
+      "id": "list-published-2024",
+      "kind": "document_list",
+      "question": "How many documents in this collection were published in 2024?",
+      "class": "answerable",
+      "gold_answer": "2 of the 6 documents: the Generative AI Profile (NIST AI 600-1) and A Plan for Global Engagement on AI Standards (NIST AI 100-5).",
+      "expect_tools": [
+        "catalog_count",
+        "catalog_list_documents",
+        "catalog_distinct_values"
+      ],
+      "count_check": {
+        "filters": {
+          "year": "2024"
+        },
+        "n": 2
+      }
+    },
+    {
+      "id": "list-faq-documents",
+      "kind": "document_list",
+      "question": "Which documents in this collection are FAQs?",
+      "class": "answerable",
+      "gold_answer": "1 of the 6 documents: the AI Risk Management Framework FAQs.",
+      "expect_tools": [
+        "catalog_count",
+        "catalog_list_documents",
+        "catalog_distinct_values"
+      ],
+      "count_check": {
+        "filters": {
+          "source_type": "faq"
+        },
+        "n": 1
+      }
+    },
+    {
+      "id": "list-oldest-document",
+      "kind": "document_list",
+      "question": "Which document in this collection is the oldest?",
+      "class": "answerable",
+      "gold_answer": "NISTIR 8312, Four Principles of Explainable Artificial Intelligence (2021), among the 5 documents that have a recorded year; the FAQs page has no year in the document list.",
+      "expect_tools": [
+        "catalog_count",
+        "catalog_list_documents",
+        "catalog_distinct_values"
+      ]
+    },
+    {
+      "id": "list-individual-authors",
+      "kind": "document_list",
+      "question": "How many documents in this collection list individual people as authors, and which are they?",
+      "class": "answerable",
+      "gold_answer": "2 of the 6 documents: NIST SP 1270 (Towards a Standard for Identifying and Managing Bias in AI) and NISTIR 8312 (Four Principles of Explainable AI); the other four list only the institution as author.",
+      "expect_tools": [
+        "catalog_count",
+        "catalog_list_documents",
+        "catalog_distinct_values",
+        "catalog_get_record"
+      ]
+    },
+    {
+      "id": "follow-core-cross-cutting",
+      "kind": "follow_up",
+      "question": "Which of those is described as cross-cutting?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What four functions make up the AI RMF Core?"
+        },
+        {
+          "role": "assistant",
+          "content": "The AI RMF Core is made up of four functions: GOVERN, MAP, MEASURE and MANAGE."
+        }
+      ],
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-100-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-100-1",
+          "pdf_page": 27,
+          "contains": "GOVERN is a cross-cutting function that is infused"
+        }
+      ],
+      "gold_answer": "GOVERN."
+    },
+    {
+      "id": "follow-knowledge-limits",
+      "kind": "follow_up",
+      "question": "And what does the one about knowledge limits say?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What does NISTIR 8312 call its first principle of explainable AI?"
+        },
+        {
+          "role": "assistant",
+          "content": "The first principle is Explanation: a system delivers or contains accompanying evidence or reasons for its outputs and processes."
+        }
+      ],
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ir-8312"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ir-8312",
+          "pdf_page": 5,
+          "contains": "only operates under conditions for which it was designed"
+        },
+        {
+          "document_id": "nist-ir-8312",
+          "pdf_page": 10,
+          "contains": "only operates under conditions for which it was designed"
+        }
+      ],
+      "gold_answer": "A system only operates under conditions for which it was designed and when it reaches sufficient confidence in its output."
+    },
+    {
+      "id": "follow-confabulation-cause",
+      "kind": "follow_up",
+      "question": "Why does it happen?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What is confabulation, according to the Generative AI Profile?"
+        },
+        {
+          "role": "assistant",
+          "content": "It is the production of confidently stated but erroneous or false content, also called hallucinations or fabrications."
+        }
+      ],
+      "class": "answerable",
+      "expected_document_ids": [
+        "nist-ai-600-1"
+      ],
+      "expected_passages": [
+        {
+          "document_id": "nist-ai-600-1",
+          "pdf_page": 10,
+          "contains": "approximate the statistical distribution of their training data"
+        }
+      ],
+      "gold_answer": "It is a natural result of how generative models are designed: they generate outputs that approximate the statistical distribution of their training data, which can produce inaccurate or internally inconsistent outputs."
+    },
+    {
+      "id": "notcovered-singapore-framework",
+      "kind": "not_covered",
+      "question": "What risk tiers does the Singapore Model AI Governance Framework define?",
+      "class": "not_covered"
+    },
+    {
+      "id": "notcovered-rmf-2-release",
+      "kind": "not_covered",
+      "question": "On what date will NIST release AI RMF 2.0, and what will it change?",
+      "class": "not_covered"
+    },
+    {
+      "id": "notcovered-rmf-funding",
+      "kind": "not_covered",
+      "question": "How much funding did Congress give NIST to develop the AI Risk Management Framework?",
+      "class": "not_covered"
+    },
+    {
+      "id": "notcovered-california-law",
+      "kind": "not_covered",
+      "question": "What does California's SB 1047 require of developers of large AI models?",
+      "class": "not_covered"
+    }
+  ]
+}

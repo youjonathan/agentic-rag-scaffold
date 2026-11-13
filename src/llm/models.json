@@ -1,0 +1,12 @@
+[
+  {
+    "id": "claude-sonnet-5-5",
+    "request": {"thinking": {"type": "between_tools"}},
+    "note": "Rejects thinking disabled (HTTP 400); between_tools is its lowest setting and keeps the short notes it writes between tool calls as plain text. No temperature is sent."
+  },
+  {
+    "id": "claude-haiku-5-5",
+    "request": {"thinking": {"type": "disabled"}},
+    "note": "Omit temperature, top_p and top_k. Adaptive thinking is on by default and would use up max_tokens on a one-line rewrite, so it is switched off."
+  }
+]

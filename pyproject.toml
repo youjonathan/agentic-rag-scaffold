@@ -1,0 +1,62 @@
+[project]
+name = "agentic-rag-scaffold"
+version = "0.0.0"
+# `int | None` annotations (PEP 604) and `tomllib` (setup-file loader) need 3.11+.
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+# Repo root on the import path so tests can `import src...` without packaging. The three test
+# folders that hold a helper module imported by bare name (`answer_fakes`, `evalfakes`,
+# `pdf_fixture`) are listed too, so any test file can import them, run alone or with the rest.
+pythonpath = [".", "tests/answer", "tests/evaluation", "tests/ingest"]
+testpaths = ["tests"]
+markers = ["demo: reads the shipped demo documents (slower than the other unit tests)"]
+
+# --- Ruff -------------------------------------------------------------------
+[tool.ruff]
+# 100, not 88: docstrings here carry the design reasoning, and reflowing them to
+# 88 columns buys nothing.
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E4", "E7", "E9",  # pycodestyle: real errors, not layout opinions
+    "F",               # pyflakes: undefined names, unused imports
+    "I",               # import sorting
+    "UP",              # pyupgrade: this repo is 3.11+, use it
+    "B",               # bugbear: mutable defaults, silent zip truncation
+    "SIM",             # simplify
+    "C4",              # comprehension correctness
+    "TID251",          # banned APIs: no Anthropic client built outside src/llm/claude_client.py
+]
+ignore = [
+    # Long lines inside docstrings and comments are the design notes; E501 would
+    # force reflowing them.
+    "E501",
+]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"anthropic.Anthropic".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AsyncAnthropic".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.Client".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AsyncClient".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AnthropicBedrock".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicBedrock".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AnthropicVertex".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicVertex".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AnthropicFoundry".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicFoundry".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AnthropicAWS".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicAWS".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic._client.Anthropic".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+"anthropic._client.AsyncAnthropic".msg = "Build Claude clients with src.llm.claude_client.get_client(): one place builds the client."
+
+[tool.ruff.lint.per-file-ignores]
+# Tests legitimately bind values they never read (fixtures asserting a call succeeded).
+"tests/**" = ["F841", "E402", "B007"]
+# The one place allowed to build the SDK client (TID251).
+"src/llm/claude_client.py" = ["TID251"]
+
+[tool.ruff.format]
+docstring-code-format = false

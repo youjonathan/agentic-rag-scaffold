@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets: names only live in .env.example
+.env
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/
+
+# Local data: any index, cache or download made while running the pipeline
+data/
+# The Qdrant folder a corpus.toml keeps beside itself (corpora/demo/.index/ for the demo)
+corpora/*/.index/
+# qdrant-client local mode, if a path is pointed somewhere else
+qdrant_storage/
+*.sqlite
+
+# Evaluation run records: one JSON file per run, kept out of git; the folder stays
+runs/*
+!runs/.gitkeep
+
+# Model caches (fastembed, Hugging Face)
+.cache/
+fastembed_cache/
+models/

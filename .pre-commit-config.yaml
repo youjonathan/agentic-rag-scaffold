@@ -1,0 +1,31 @@
+# Local guards, run on `git commit`. Install once:  pre-commit install
+#
+# These mirror what CI enforces (.github/workflows), so a push never fails on
+# something a commit would have caught. If you change a hook here, change the
+# workflow to match.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.5
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  # Secrets scanning with gitleaks' default rules. A leaked key can be rotated but
+  # never un-published.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-merge-conflict
+      # The demo PDFs are ~3 MB; anything over 5 MB is probably a stray data file.
+      - id: check-added-large-files
+        args: [--maxkb=5120]
+      - id: detect-private-key
