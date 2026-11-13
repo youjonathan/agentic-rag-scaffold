@@ -64,10 +64,10 @@ Ingestion (`docs/demo-run/ingest.txt`; about five minutes on a laptop CPU, model
 nist-ai-100-1: 298 passages, 46 pages, 29 sections
 nist-ai-600-1: 568 passages, 64 pages, 26 sections
 nist-ai-rmf-faqs: 14 passages, 0 pages, 11 sections
-nist-sp-1270: 465 passages, 84 pages, 19 sections
+nist-sp-1270: 466 passages, 84 pages, 19 sections
 nist-ai-100-5: 234 passages, 38 pages, 31 sections
 nist-ir-8312: 249 passages, 42 pages, 27 sections
-total: 1828 passages written, 1828 points in 'demo'
+total: 1829 passages written, 1829 points in 'demo'
 ```
 
 Search (`docs/demo-run/search.txt`), the first three of ten results for "What four functions make up the AI RMF Core?". The score is the reranker's; `p. 20 (PDF p. 25)` is the page printed on the page and its position in the PDF file:
@@ -265,7 +265,7 @@ A web server or user interface, sign-in and user roles, redaction of internal do
 
 ## Known limits
 
-- **Tables and reference lists in PDFs.** Tables are read as lines of text, not as tables. On the demo set this shows as fragments: of 1,828 passages, 88 are under 8 tokens (for example `Key words`, `CODEN: NSPUE2`, one cell of a table). The other end is the reference lists: because one paragraph is one passage and a reference list has no blank lines the parser can use, such a stretch is one very long paragraph. The splitter cuts any paragraph over the demo's cap of 350 tokens into pieces on token boundaries, which can fall in mid-sentence or mid-reference: 39 demo paragraphs became 80 pieces, and no passage is longer than 350 tokens (56 are over 300). Passage texts that appear more than once, counted as identical text across all 1,828 passages of the six documents: 48 texts, 116 extra copies in all. Mostly the repeated header row of the Generative AI Profile's action tables (`Action ID Suggested Action GAI Risks`, 48 times), `Continued on next page` (7) and repeated title lines. No merge step exists, by design (see decision 1). A page-of-total marker such as `iv/77` or `12/64` that is a block of its own mid-page is dropped only when the same total (`/77`) stands alone as a block on at least three different pages, as a running marker does; a fraction such as `24/7` or `3/4` in a table does not repeat that way and is kept; a lone number or roman numeral (`12`, `iv`) is dropped only as the first or last line of a page, so one-word paragraphs elsewhere (`2023`, `civil`) are kept, and a real one-word paragraph that looks like a page number at the very top or bottom of a page is lost. Other fragments are kept.
+- **Tables and reference lists in PDFs.** Tables are read as lines of text, not as tables. On the demo set this shows as fragments: of 1,829 passages, 89 are under 8 tokens (for example `Key words`, `CODEN: NSPUE2`, one cell of a table). The other end is the reference lists: because one paragraph is one passage and a reference list has no blank lines the parser can use, such a stretch is one very long paragraph. The splitter cuts any paragraph over the demo's cap of 350 tokens into pieces on token boundaries, which can fall in mid-sentence or mid-reference: 39 demo paragraphs became 80 pieces, and no passage is longer than 350 tokens (56 are over 300). Passage texts that appear more than once, counted as identical text across all 1,829 passages of the six documents: 48 texts, 116 extra copies in all. Mostly the repeated header row of the Generative AI Profile's action tables (`Action ID Suggested Action GAI Risks`, 48 times), `Continued on next page` (7) and repeated title lines. No merge step exists, by design (see decision 1). A page-of-total marker such as `iv/77` or `12/64` that is a block of its own mid-page is dropped only when the same total (`/77`) stands alone as a block on at least three different pages, as a running marker does; a fraction such as `24/7` or `3/4` in a table does not repeat that way and is kept; a lone number or roman numeral (`12`, `iv`) is dropped only as the first or last line of a page, so one-word paragraphs elsewhere (`2023`, `civil`) are kept, and a real one-word paragraph that looks like a page number at the very top or bottom of a page is lost. Other fragments are kept.
 - **Headings only from the PDF outline.** A PDF with no outline puts everything under one section named `Body`; headings are never guessed from the text. Some PDFs also have `Body` passages before their first outline heading.
 - **Local Qdrant allows one client at a time.** A second process (or a second client in the same one) opening the same folder fails. Stop one script before starting another, or use a Qdrant server.
 - **Changing `embedding.max_tokens` shifts passage ids.** The splitter cuts at that size, so a different value (or an index built by older code that cut differently) gives different `_p{n}` pieces and ids. Ingest again with `--rebuild`; without it the old passages stay beside the new ones.
@@ -276,27 +276,27 @@ A web server or user interface, sign-in and user roles, redaction of internal do
 
 ## Reading order
 
-Totals (counted with `wc -l`): `src/` 29 Python files, 4,386 lines; `scripts/` 4 files, 311 lines; `tests/` 35 files, 5,285 lines.
+Totals (counted with `wc -l`): `src/` 29 Python files, 4,460 lines; `scripts/` 4 files, 312 lines; `tests/` 35 files, 5,450 lines.
 
 1. `corpora/demo/corpus.toml` (185 lines): the whole setup of a document set, with a comment on every setting. Read the comments first; they are the manual.
 2. `src/config.py` (396): turns the file into frozen dataclasses. Look for how every error names the file and the field, how unknown settings are refused, how keys are kept out of the file, and how `max_tokens` is required for a local embedding model.
    `src/matching.py` (23): the two tiny rules (what counts as "argument not given", how a heading is compared) that the tools, the document list and the section readers share.
-3. `src/ingest/parse.py` (329): one file into sections of paragraphs, each with its page. Look for the outline-based headings, the running-header stripping and where a PDF paragraph is joined across a page break.
+3. `src/ingest/parse.py` (349): one file into sections of paragraphs, each with its page. Look for the outline-based headings, the running-header stripping and where a PDF paragraph is joined across a page break.
 4. `src/ingest/chunk.py` (76): paragraph to passage and the passage ids. Look for how page keys are written only when the source has pages.
-5. `src/embeddings.py` (166): dense and BM25 vectors. Look for `query_embed` versus `embed` and the dimension check.
+5. `src/embeddings.py` (176): dense and BM25 vectors. Look for `query_embed` versus `embed` and the dimension check.
 6. `src/store.py` (147): the Qdrant client, the collection layout (named `dense` and `bm25` vectors) and the uuid5 point ids.
-7. `src/ingest/pipeline.py` (80): parse everything first, then embed and write; look for the `finally` that closes the local client.
+7. `src/ingest/pipeline.py` (83): parse and check everything first, then embed and write; look for the `finally` that closes the local client.
 8. `src/retrieval/search.py` (75): one `query_points` call with two prefetch legs and RRF fusion. Then `src/retrieval/rerank.py` (90): look for the degraded fallback and `rerank_degraded`. Then `src/retrieval/__init__.py` (22), `src/retrieval/qdrant_retry.py` (53) and `src/retrieval/navigate.py` (87, reading by structure through `scroll`).
 9. `src/catalog.py` (459): the document-list lookups. Look for `summary` leading every result, `n` against `n_domain`, and errors that tell the model how to fix the call.
-10. `src/answer/prompt.py` (146): the system prompt (each grounding rule), `page_label` and the Sources Used list.
+10. `src/answer/prompt.py` (168): the system prompt (each grounding rule), `page_label` and the Sources Used list.
 11. `src/answer/state.py` (125): the citation registry, the passage as the model sees it and the per-turn memoised search.
 12. `src/answer/tools.py` (607): the nine tool schemas, argument handling, the two error planes and found-nothing results. The longest file; read `execute_tool_call` first, then the handlers.
 13. `src/answer/condense.py` (101): follow-up rewriting and its checks.
-14. `src/answer/loop.py` (232): the round loop, the search-first notice and the round cap. The heart of the repo.
-15. `src/answer/service.py` (74): one turn as a function call, and the shared Qdrant client (`default_qdrant_client`).
+14. `src/answer/loop.py` (238): the round loop, the search-first notice and the round cap. The heart of the repo.
+15. `src/answer/service.py` (75): one turn as a function call, and the shared Qdrant client (`default_qdrant_client`).
 16. `src/llm/claude_client.py` (32), `src/llm/model_params.py` (67), `src/llm/models.json`: the single client builder and per-model request options.
-17. `src/evaluation/runner.py` (503): the eval set loader, scoring per entry, the run file. Then `judge.py` (188, the two judge prompts and their strict parsing) and `report.py` (296, every score as `passed/total`).
-18. `scripts/ingest.py` (33), `search.py` (71), `ask.py` (104), `run_eval.py` (101): thin command-line wrappers.
+17. `src/evaluation/runner.py` (515): the eval set loader, scoring per entry, the run file. Then `judge.py` (188, the two judge prompts and their strict parsing) and `report.py` (296, every score as `passed/total`).
+18. `scripts/ingest.py` (33), `search.py` (73), `ask.py` (105), `run_eval.py` (101): thin command-line wrappers.
 19. Tests worth reading: `tests/test_integration.py` (the real modules together, no hosted service), `tests/answer/test_loop.py` (the loop's rules one by one), `tests/answer/answer_fakes.py` (the scripted model stand-in), `tests/ingest/test_ingest_parse.py` (what the parser does to a PDF), `tests/evaluation/test_eval_scoring.py` (how each score is decided).
 
 ## Repository layout

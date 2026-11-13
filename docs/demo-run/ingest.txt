@@ -1,13 +1,13 @@
 $ python scripts/ingest.py --corpus corpora/demo/corpus.toml --rebuild
-date: 2026-11-13 00:13 PST
-commit: 47c8115
+date: 2026-11-13 00:44 PST
+commit: 46bed22
 
 --rebuild: deleting and recreating collection 'demo'
 nist-ai-100-1: 298 passages, 46 pages, 29 sections
 nist-ai-600-1: 568 passages, 64 pages, 26 sections
 nist-ai-rmf-faqs: 14 passages, 0 pages, 11 sections
-nist-sp-1270: 465 passages, 84 pages, 19 sections
+nist-sp-1270: 466 passages, 84 pages, 19 sections
 nist-ai-100-5: 234 passages, 38 pages, 31 sections
 nist-ir-8312: 249 passages, 42 pages, 27 sections
-total: 1828 passages written, 1828 points in 'demo'
-(took 300s)
+total: 1829 passages written, 1829 points in 'demo'
+(took 327s)

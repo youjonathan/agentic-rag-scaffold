@@ -1,7 +1,7 @@
-date: 2026-11-13 00:18 PST
-commit: 47c8115
-
 $ python scripts/search.py --corpus corpora/demo/corpus.toml "What four functions make up the AI RMF Core?"
+date: 2026-11-13 00:44 PST
+commit: 46bed22
+
 1. score=9.9384  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | AI RMF Core  | p. 20 (PDF p. 25)
    The AI RMF Core provides outcomes and actions that enable dialogue, understanding, and activities to manage AI risks and responsibly develop trustworthy AI systems. As illustrated in Figure5, the Core
 2. score=5.1492  Artificial Intelligence Risk Management Framework (AI RMF 1.0)  | Executive Summary  | p. 3 (PDF p. 8)
