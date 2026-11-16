@@ -93,30 +93,65 @@ model = "Xenova/ms-marco-MiniLM-L-6-v2"
 top_n = 10
 
 
+# The three model roles below (answers, question rewriter, judge) each name a provider, a
+# model and, for a server other than the provider's own, a base_url. The demo points all
+# three at a free local model served by Ollama: no key and no cost. Install Ollama
+# (https://ollama.com), run `ollama pull qwen3:8b`, and leave the Ollama server running.
+# A small local model answers and judges worse than a frontier model: this setting shows
+# that every piece runs, not the best answers the design can give.
+#
+# provider = "openai_compatible" speaks the OpenAI chat format, which most services accept.
+# `base_url` picks the server; leave it out for OpenAI itself. `key_env` is the NAME of the
+# environment variable that holds the key (the key itself lives in .env); "" means no key.
+# Other services, each with the matching key_env (provider docs checked 2026-11-16):
+#   OpenAI:  no base_url; key_env = "OPENAI_API_KEY" (the default, so it can be left out)
+#   Gemini:  base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+#            key_env = "GEMINI_API_KEY"
+#   Groq:    base_url = "https://api.groq.com/openai/v1"
+#            key_env = "GROQ_API_KEY"
+# Claude uses its own connector, provider = "anthropic" (see the production-style blocks).
+# A different model for any role is a change to that role's table alone.
+
 [generation]
-# Answers (needs ANTHROPIC_API_KEY). A model that rejects `temperature` is handled in
-# src/llm/models.json, not here.
-provider = "anthropic"
-model = "claude-sonnet-5-5"
-# Sent only to a model whose models.json entry has "temperature": "caller", or to a model not
-# listed there at all. Neither model this file names accepts it (both entries omit it), so
-# today this value changes nothing; it is kept so a different model picks it up.
+# Answers. The model must support tool calling, because the answer loop works through tools.
+provider = "openai_compatible"
+base_url = "http://localhost:11434/v1"
+key_env = ""
+model = "qwen3:8b"
+# Production-style setting (needs ANTHROPIC_API_KEY); use these two lines in place of the
+# four above (base_url and key_env stay out; the key comes from ANTHROPIC_API_KEY):
+# provider = "anthropic"
+# model = "claude-sonnet-5-5"
+# Sent with each answer request. A Claude model whose entry in src/llm/models.json omits
+# `temperature` (both Claude models named in this file do) is sent none, so with Claude this
+# value changes nothing; a model not listed there at all receives it.
 temperature = 0.2
 # 4096, not 2000: a lower cap cut long multi-document answers off mid-sentence in the production system this design comes from.
 max_tokens = 4096
 
 
 [condense]
-# The cheap model that rewrites a follow-up question into one standalone search query.
-provider = "anthropic"
-model = "claude-haiku-5-5"
+# The small model that rewrites a follow-up question into one standalone search query.
+provider = "openai_compatible"
+base_url = "http://localhost:11434/v1"
+key_env = ""
+model = "qwen3:8b"
+# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above:
+# provider = "anthropic"
+# model = "claude-haiku-5-5"
 max_tokens = 200
 
 
 [judge]
-# The model that judges answers during evaluation.
-provider = "anthropic"
-model = "claude-sonnet-5-5"
+# The model that judges answers during evaluation. A weak judge makes the evaluation scores
+# weak evidence; the production-style setting is a stronger model than the local one.
+provider = "openai_compatible"
+base_url = "http://localhost:11434/v1"
+key_env = ""
+model = "qwen3:8b"
+# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above:
+# provider = "anthropic"
+# model = "claude-sonnet-5-5"
 
 
 # One [[documents]] table per file. `id` and `file` are required; the rest feeds the sources
