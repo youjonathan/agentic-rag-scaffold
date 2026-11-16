@@ -116,3 +116,39 @@ def test_run_eval_on_a_missing_index_prints_one_line_and_exits_1(monkeypatch, de
     monkeypatch.setattr(run_eval.runner, "run", no_index)
     assert run_eval.main(["run", "--retrieval-only", "--out", str(tmp_path / "r.jsonl")]) == 1
     assert capsys.readouterr().out == "Error: the local index folder /x does not exist. Run scripts/ingest.py first.\n"
+
+
+def test_ask_when_the_model_cannot_be_used_prints_one_line_and_exits_1(ask, monkeypatch, capsys):
+    from src.llm.base import ModelUnavailableError
+
+    def stream(messages, config):
+        raise ModelUnavailableError("MY_KEY is not set. Put it in .env (see .env.example).")
+        yield  # pragma: no cover  (makes this a generator, like the real stream)
+
+    monkeypatch.setattr(ask, "run_conversation_stream", stream)
+    assert ask.main(["a question"]) == 1
+    assert capsys.readouterr().out == "Error: MY_KEY is not set. Put it in .env (see .env.example).\n"
+
+
+def test_a_full_eval_asks_for_the_judges_key_too_and_a_retrieval_run_for_none(monkeypatch, demo_config, tmp_path):
+    run_eval = load_script("run_eval")
+    entries = tmp_path / "set.json"
+    entries.write_text(json.dumps({"entries": [{"id": "x", "question": "q?", "kind": "single_passage", "class": "answerable"}]}))
+    config = replace(
+        demo_config, eval_set=entries, judge=replace(demo_config.judge, key_env="JUDGE_KEY"),
+    )
+    monkeypatch.setattr(run_eval, "load_corpus", lambda path: config)
+    asked = []
+
+    def stop_after_recording(*names):
+        asked.append(names)
+        raise SystemExit(1)
+
+    monkeypatch.setattr(run_eval, "require_api_keys", stop_after_recording)
+    with pytest.raises(SystemExit):
+        run_eval.main(["run"])
+    assert asked == [("ANTHROPIC_API_KEY", "JUDGE_KEY")]
+    monkeypatch.setattr(run_eval.runner, "run", lambda *a, **k: None)
+    monkeypatch.setattr(run_eval, "format_report", lambda paths: "")
+    run_eval.main(["run", "--retrieval-only", "--out", str(tmp_path / "r.jsonl")])
+    assert asked == [("ANTHROPIC_API_KEY", "JUDGE_KEY")]  # no further ask

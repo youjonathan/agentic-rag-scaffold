@@ -1,4 +1,4 @@
-"""Fakes for the answer tests: a scripted Anthropic client, and in-memory retrieval and
+"""Fakes for the answer tests: a scripted model in the neutral format, and in-memory retrieval and
 catalog functions with the same names and signatures as the real ones (`default_ops`).
 
 Nothing here touches the network. Passage ids use the demo corpus's document ids so the
@@ -7,27 +7,31 @@ turn's known-document check accepts them."""
 import itertools
 from types import SimpleNamespace
 
+from src.llm.types import Message, ModelReply, ToolCall
+
 PDF_DOC = "nist-ai-100-1"
 OTHER_PDF = "nist-ai-600-1"
 MD_DOC = "nist-ai-rmf-faqs"
 
 
-# --- a scripted Anthropic client -------------------------------------------------
+# --- a scripted model in the neutral format --------------------------------------
 
 
-class FakeAnthropic:
-    """`client.messages.create(**kw)` returns the queued responses in order and records each
-    call (with the messages as they were at call time). A queued exception is raised."""
+class ScriptedModel:
+    """A `ChatModel` that returns the queued replies in order and records each call (with the
+    messages as they were at call time). A queued exception is raised."""
 
-    def __init__(self, *responses):
-        self.queue = list(responses)
+    def __init__(self, *replies):
+        self.queue = list(replies)
         self.calls: list[dict] = []
-        self.messages = self
 
-    def create(self, **kw):
-        self.calls.append({**kw, "messages": list(kw["messages"])})
+    def complete(self, *, system, messages, tools=None, tools_enabled=True, max_tokens, temperature=None):
+        self.calls.append({
+            "system": system, "messages": list(messages), "tools": tools, "tools_enabled": tools_enabled,
+            "max_tokens": max_tokens, "temperature": temperature,
+        })
         if not self.queue:
-            raise AssertionError("the fake client was called more times than responses were queued")
+            raise AssertionError("the fake model was called more times than replies were queued")
         item = self.queue.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -35,30 +39,29 @@ class FakeAnthropic:
 
 
 _ids = itertools.count(1)
+_DETAIL = {"end": "end_turn", "max_tokens": "max_tokens", "refused": "refusal", "tool_calls": "tool_use"}
 
 
-def _usage(input_tokens=10, output_tokens=5):
-    return SimpleNamespace(
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        cache_read_input_tokens=2,
-        cache_creation_input_tokens=1,
+def _reply(text, calls, stop, stop_detail=None):
+    return ModelReply(
+        text=text,
+        tool_calls=calls,
+        stop=stop,
+        stop_detail=stop_detail or _DETAIL.get(stop, stop),
+        model_reported="fake-model-1",
+        usage={"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 2, "cache_creation_input_tokens": 1},
+        message=Message(role="assistant", text=text, tool_calls=calls),
     )
 
 
-def text_response(text: str, stop_reason: str = "end_turn") -> SimpleNamespace:
-    block = SimpleNamespace(type="text", text=text)
-    return SimpleNamespace(content=[block], stop_reason=stop_reason, usage=_usage(), model="fake-model-1")
+def text_response(text: str, stop: str = "end") -> ModelReply:
+    return _reply(text, (), stop)
 
 
-def tool_response(*calls, text: str | None = None) -> SimpleNamespace:
-    """A reply asking for tools: each call is `(name, input_dict)`."""
-    content = [SimpleNamespace(type="text", text=text)] if text else []
-    content += [
-        SimpleNamespace(type="tool_use", id=f"toolu_{next(_ids)}", name=name, input=args)
-        for name, args in calls
-    ]
-    return SimpleNamespace(content=content, stop_reason="tool_use", usage=_usage(), model="fake-model-1")
+def tool_response(*calls, text: str = "") -> ModelReply:
+    """A reply asking for tools: each call is `(name, arguments_dict)`."""
+    made = tuple(ToolCall(id=f"call_{next(_ids)}", name=name, arguments=args) for name, args in calls)
+    return _reply(text, made, "tool_calls")
 
 
 def of(events: list[dict], name: str) -> list[dict]:
@@ -66,9 +69,14 @@ def of(events: list[dict], name: str) -> list[dict]:
     return [e for e in events if e["event"] == name]
 
 
-def tool_results(call: dict, index: int = -1) -> list[dict]:
-    """The tool_result blocks the loop sent in a recorded call (the last user message)."""
-    return [b for b in call["messages"][index]["content"] if b.get("type") == "tool_result"]
+def tool_results(call: dict) -> list[Message]:
+    """The tool messages the loop sent at the end of a recorded call, in order."""
+    tail: list[Message] = []
+    for message in reversed(call["messages"]):
+        if message.role != "tool":
+            break
+        tail.insert(0, message)
+    return tail
 
 
 # --- in-memory retrieval ---------------------------------------------------------

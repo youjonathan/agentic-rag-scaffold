@@ -18,6 +18,7 @@ and a plain note.
 import json
 
 from src.answer.state import TurnState, passage_view
+from src.llm.types import ToolCall, ToolSpec
 from src.matching import normalize_heading, not_given
 
 # Cap on the summed passage text one read call returns, so a long section cannot flood the
@@ -48,7 +49,7 @@ _FILTERS_SCHEMA = {
 }
 _RECORD_FIELDS = ["title", "authors", "year", "source_type", "url"]
 
-TOOLS = [
+_DEFINITIONS = [
     {
         "name": "search",
         "description": (
@@ -215,13 +216,16 @@ TOOLS = [
     },
 ]
 
+# The tools in the repo's neutral format; each connector translates them to its provider's.
+TOOLS = [ToolSpec(d["name"], d["description"], d["input_schema"]) for d in _DEFINITIONS]
+
 # Allowed argument names per tool, DERIVED from each tool's own schema (the one the model
 # sees), never kept as a second hand-written list: two lists drift apart the moment either
 # is edited alone.
 ALLOWED_ARGS: dict[str, frozenset[str]] = {
-    tool["name"]: frozenset(tool["input_schema"]["properties"]) for tool in TOOLS
+    tool.name: frozenset(tool.parameters["properties"]) for tool in TOOLS
 }
-_REQUIRED_ARGS = {tool["name"]: tool["input_schema"]["required"] for tool in TOOLS}
+_REQUIRED_ARGS = {tool.name: tool.parameters["required"] for tool in TOOLS}
 
 
 def unknown_args(name: str, args: dict) -> list[str]:
@@ -562,7 +566,7 @@ def _failure(error: str, kind: str) -> dict:
 def execute_tool_call(name: str, args: dict, *, catalog, state: TurnState) -> dict:
     """Run one tool call end to end: `{ok, result, summary, error, failure_kind}`.
     A mistake in the model's arguments comes back as `ok=False` (the loop sends it to the
-    model as an `is_error` result); an infrastructure failure is not caught and propagates."""
+    model as a failed tool result); an infrastructure failure is not caught and propagates."""
     if name not in _HANDLERS:
         return _failure(f"Unknown tool {name!r}. Available tools: {sorted(_HANDLERS)!r}.", "bad_request")
     args = args if isinstance(args, dict) else {}
@@ -592,6 +596,19 @@ def execute_tool_call(name: str, args: dict, *, catalog, state: TurnState) -> di
         "error": None,
         "failure_kind": None,
     }
+
+
+def execute_call(call: ToolCall, *, catalog, state: TurnState) -> dict:
+    """`execute_tool_call` for a `ToolCall`. A call whose arguments the provider sent as text
+    that was not valid JSON (`raw_arguments` set, `arguments` empty) is a failed step the model
+    can retry, never an exception."""
+    if call.raw_arguments is not None and not call.arguments:
+        return _failure(
+            f"The arguments of {call.name} were not valid JSON, so the call was not executed. "
+            f"Received: {call.raw_arguments[:300]!r}. Send the arguments as one JSON object.",
+            "bad_request",
+        )
+    return execute_tool_call(call.name, call.arguments, catalog=catalog, state=state)
 
 
 def tool_result_content(outcome: dict) -> str:

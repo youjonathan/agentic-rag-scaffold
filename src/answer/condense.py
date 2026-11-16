@@ -14,8 +14,9 @@ import logging
 
 from src.answer.prompt import strip_sources_section
 from src.config import CondenseSettings
-from src.llm.claude_client import get_client
-from src.llm.model_params import joined_text, request_kwargs
+from src.llm.base import ChatModel
+from src.llm.registry import get_model
+from src.llm.types import Message
 
 logger = logging.getLogger(__name__)
 
@@ -71,23 +72,23 @@ def _flatten_transcript(messages: list[dict]) -> str:
 
 
 def condense_query(
-    messages: list[dict], settings: CondenseSettings, *, client=None
+    messages: list[dict], settings: CondenseSettings, *, llm: ChatModel | None = None
 ) -> tuple[str, bool]:
     """`(search_query, condensed)` for the last user turn of `messages` (role/content dicts).
     `condensed` is False when no rewrite happened: a first turn, an API failure, an empty
-    rewrite, or a rewrite that looks like an answer or is too long."""
+    rewrite, or a rewrite that looks like an answer or is too long. `llm` defaults to the
+    model named in `settings`."""
     last = messages[-1]["content"]
     if not any(m.get("role") == "assistant" for m in messages):
         return last, False
     try:
-        response = (client or get_client()).messages.create(
-            model=settings.model,
+        reply = (llm or get_model(settings)).complete(
             system=CONDENSE_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": _flatten_transcript(messages)}],
+            messages=[Message(role="user", text=_flatten_transcript(messages))],
             max_tokens=settings.max_tokens,
-            **request_kwargs(settings.model, 0),
+            temperature=0,
         )
-        rewrite = joined_text(response.content).strip()
+        rewrite = reply.text.strip()
         if not rewrite:
             logger.warning("condense: empty rewrite; using the raw last user turn")
             return last, False

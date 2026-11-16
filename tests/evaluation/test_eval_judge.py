@@ -1,15 +1,13 @@
-"""Judge prompts and parsing, and the retrying default judge function (SDK and client faked)."""
+"""Judge prompts and parsing, and the retrying default judge function (on a scripted model)."""
 
 import json
 
-import anthropic
-import httpx
 import pytest
+from answer_fakes import ScriptedModel, text_response
 
 from src.evaluation import judge
-
-REQUEST = httpx.Request("POST", "https://example.invalid/v1/messages")
-
+from src.llm.base import TransientModelError
+from src.llm.types import Message
 
 # --- parsing -----------------------------------------------------------------------------
 
@@ -67,69 +65,32 @@ def test_prompts_use_this_repos_wording():
 # --- default_judge_fn ----------------------------------------------------------------------
 
 
-class FakeMessages:
-    def __init__(self, outcomes):
-        self.outcomes = list(outcomes)
-        self.calls = []
-
-    def create(self, **kwargs):
-        self.calls.append(kwargs)
-        outcome = self.outcomes.pop(0)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
+def test_default_judge_fn_sends_the_prompt_as_one_user_message_at_temperature_zero():
+    llm = ScriptedModel(text_response("{}"))
+    assert judge.default_judge_fn(llm)("the prompt") == "{}"
+    call = llm.calls[0]
+    assert call["messages"] == [Message(role="user", text="the prompt")]
+    assert call["system"] == "" and call["tools"] is None
+    assert call["temperature"] == 0 and call["max_tokens"] == 300
 
 
-@pytest.fixture
-def fake_claude(monkeypatch):
-    def install(outcomes):
-        messages = FakeMessages(outcomes)
-        client = type("Client", (), {"messages": messages})()
-        monkeypatch.setattr("src.llm.claude_client.get_client", lambda: client)
-        monkeypatch.setattr("src.llm.model_params.request_kwargs", lambda model, t: {"temperature": t})
-        monkeypatch.setattr(
-            "src.llm.model_params.joined_text", lambda content: "".join(b["text"] for b in content)
-        )
-        return messages
-
-    return install
-
-
-def reply(text):
-    return type("Response", (), {"content": [{"text": text}]})()
-
-
-def test_default_judge_fn_sends_prompt_and_model(fake_claude):
-    messages = fake_claude([reply("{}")])
-    assert judge.default_judge_fn("judge-model")("the prompt") == "{}"
-    call = messages.calls[0]
-    assert call["model"] == "judge-model"
-    assert call["messages"] == [{"role": "user", "content": "the prompt"}]
-    assert call["temperature"] == 0
-
-
-def test_default_judge_fn_retries_transient_errors_with_backoff(fake_claude):
-    server_error = anthropic.InternalServerError(
-        "overloaded", response=httpx.Response(529, request=REQUEST), body=None
-    )
-    messages = fake_claude([anthropic.APIConnectionError(request=REQUEST), server_error, reply("ok")])
+def test_default_judge_fn_retries_transient_errors_with_backoff():
+    llm = ScriptedModel(TransientModelError("rate limited"), TransientModelError("overloaded"), text_response("ok"))
     sleeps = []
-    assert judge.default_judge_fn("m", sleep=sleeps.append)("p") == "ok"
-    assert len(messages.calls) == 3
+    assert judge.default_judge_fn(llm, sleep=sleeps.append)("p") == "ok"
+    assert len(llm.calls) == 3
     assert sleeps == [2.0, 6.0]
 
 
-def test_default_judge_fn_gives_up_after_three_attempts(fake_claude):
-    errors = [anthropic.APIConnectionError(request=REQUEST) for _ in range(3)]
-    messages = fake_claude(errors)
-    with pytest.raises(anthropic.APIConnectionError):
-        judge.default_judge_fn("m", sleep=lambda s: None)("p")
-    assert len(messages.calls) == 3
+def test_default_judge_fn_gives_up_after_three_attempts():
+    llm = ScriptedModel(*[TransientModelError("down") for _ in range(3)])
+    with pytest.raises(TransientModelError):
+        judge.default_judge_fn(llm, sleep=lambda s: None)("p")
+    assert len(llm.calls) == 3
 
 
-def test_default_judge_fn_does_not_retry_a_client_error(fake_claude):
-    bad = anthropic.BadRequestError("bad", response=httpx.Response(400, request=REQUEST), body=None)
-    messages = fake_claude([bad, reply("never reached")])
-    with pytest.raises(anthropic.BadRequestError):
-        judge.default_judge_fn("m", sleep=lambda s: None)("p")
-    assert len(messages.calls) == 1
+def test_default_judge_fn_does_not_retry_any_other_error():
+    llm = ScriptedModel(ValueError("bad request"), text_response("never reached"))
+    with pytest.raises(ValueError, match="bad request"):
+        judge.default_judge_fn(llm, sleep=lambda s: None)("p")
+    assert len(llm.calls) == 1

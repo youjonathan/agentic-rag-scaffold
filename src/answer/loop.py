@@ -13,7 +13,7 @@ One entry point, `run_conversation_stream`, yields in this order:
   {"event": "delta", "text"}      the whole answer (it is not token-streamed);
   {"event": "done", "answer", "elapsed_s", "status", "truncated", "rounds", "tool_calls",
                     "model", "model_reported", "usage", "round_cap_reached"}; `status` is "ok",
-      "round_cap", "no_answer" (the last reply had no text) or "refused" (stop reason refusal);
+      "round_cap", "no_answer" (the last reply had no text) or "refused" (the model refused);
       `round_cap_reached` is true whenever the cap forced the tools-off call, whatever that
       call returned, so a cap that ended in "no_answer" is still visible.
 `service.answer_conversation` drains it into one dict, so there is one loop and no second
@@ -32,10 +32,11 @@ from src.answer.prompt import (
     system_prompt,
 )
 from src.answer.state import TurnState, default_ops
-from src.answer.tools import TOOLS, execute_tool_call, tool_result_content
+from src.answer.tools import TOOLS, execute_call, tool_result_content
 from src.config import CorpusConfig
-from src.llm.claude_client import get_client
-from src.llm.model_params import joined_text, request_kwargs
+from src.llm.base import ChatModel
+from src.llm.registry import get_model
+from src.llm.types import Message, ModelReply
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ MAX_TOOL_ROUNDS = 8
 
 # A reply that cites [n] when nothing was shown this turn (typically a rewrite of the previous
 # answer, "make it shorter") carries an earlier turn's numbers with no sources behind them.
-# It is sent back once. The model is asked, not forced: Sonnet 5.5 rejects a forced tool call.
+# It is sent back once. The model is asked, not forced: some models reject a forced tool call.
 _SEARCH_FIRST_NOTICE = (
     "No search or read was run in this turn, so the citations in your reply have no sources "
     "behind them. Call the search tool now, before writing anything (it uses the user's latest "
@@ -67,34 +68,24 @@ REFUSED_TEXT = "The model refused to answer (stop reason: refusal), so there is 
 _USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
-def _with_cap_notice(loop_messages: list) -> list:
-    """A copy of the messages with the cap notice added to the last user message (the
-    previous round's tool results). Tool results must stay first in that message, so the
-    notice goes after them."""
-    last = loop_messages[-1]
-    content = last["content"]
-    if isinstance(content, str):
-        content = [{"type": "text", "text": content}]
-    return [*loop_messages[:-1], {**last, "content": [*content, {"type": "text", "text": ROUND_CAP_NOTICE}]}]
-
-
 def run_conversation_stream(
     messages: list[dict],
     config: CorpusConfig,
     *,
-    model: str | None = None,
-    client=None,
+    llm: ChatModel | None = None,
+    condense_llm: ChatModel | None = None,
     qdrant_client=None,
     catalog=None,
     ops=None,
 ):
-    """Answer the last user turn of `messages` (role/content dicts). `client` is the Anthropic
-    client, `qdrant_client` the Qdrant client, `catalog` the document list and `ops` the
-    retrieval and catalog functions; each defaults to the real thing, built on first use.
-    `model` is used for every call in the loop (default `config.generation.model`)."""
+    """Answer the last user turn of `messages` (role/content dicts). `llm` is the answering
+    model and `condense_llm` the question rewriter (each a `ChatModel`), `qdrant_client` the
+    Qdrant client, `catalog` the document list and `ops` the retrieval and catalog functions;
+    each defaults to the real thing, built on first use from `config`. Every call in the loop
+    uses `llm`."""
     t0 = time.perf_counter()
-    model = model or config.generation.model
-    client = client or get_client()
+    model = config.generation.model
+    llm = llm or get_model(config.generation)
     ops = ops or default_ops()
     if qdrant_client is None:
         from src.answer.service import default_qdrant_client  # lazy: service imports this module
@@ -110,48 +101,44 @@ def run_conversation_stream(
         {**m, "content": strip_sources_section(m["content"])} if m.get("role") == "assistant" else m
         for m in messages
     ]
-    query, condensed = condense_query(messages, config.condense, client=client)
+    query, condensed = condense_query(messages, config.condense, llm=condense_llm)
     state = TurnState(qdrant_client, config, ops, query)
 
-    # Prompt caching in its simplest form: one breakpoint on the system prompt caches the
-    # tool list and the prompt together (the prefix order is tools, system, messages). They
-    # are identical on every round of every turn.
-    system = [{"type": "text", "text": system_prompt(config), "cache_control": {"type": "ephemeral"}}]
+    system = system_prompt(config)
     usage = dict.fromkeys(_USAGE_FIELDS, 0)
 
-    def call(loop_messages: list, **extra):
-        response = client.messages.create(
-            model=model,
-            max_tokens=config.generation.max_tokens,
+    def call(history: list[Message], *, tools_enabled: bool = True) -> ModelReply:
+        reply = llm.complete(
             system=system,
+            messages=history,
             tools=TOOLS,
-            messages=loop_messages,
-            **request_kwargs(model, config.generation.temperature),
-            **extra,
+            tools_enabled=tools_enabled,
+            max_tokens=config.generation.max_tokens,
+            temperature=config.generation.temperature,
         )
-        for field in _USAGE_FIELDS:
-            usage[field] += getattr(response.usage, field, 0) or 0
-        return response
+        for field, count in reply.usage.items():
+            usage[field] = usage.get(field, 0) + (count or 0)
+        return reply
 
-    loop_messages: list = [{"role": m["role"], "content": m["content"]} for m in messages]
+    history = [Message(role=m["role"], text=m["content"]) for m in messages]
     tool_calls: list[dict] = []
     status = "ok"
     round_cap_reached = False
     nudged = False
     for round_num in range(1, MAX_TOOL_ROUNDS + 1):
-        response = call(loop_messages)
+        reply = call(history)
 
-        if response.stop_reason != "tool_use":
+        if not (reply.stop == "tool_calls" and reply.tool_calls):
             if (
                 not nudged
                 and round_num < MAX_TOOL_ROUNDS
                 and not tool_calls
                 and not state.registry.sources
-                and CITATION_MARKER.search(joined_text(response.content))
+                and CITATION_MARKER.search(reply.text)
             ):
                 nudged = True
-                loop_messages.append({"role": "assistant", "content": response.content})
-                loop_messages.append({"role": "user", "content": _SEARCH_FIRST_NOTICE})
+                history.append(reply.message)
+                history.append(Message(role="user", text=_SEARCH_FIRST_NOTICE))
                 continue
             break
 
@@ -160,22 +147,20 @@ def run_conversation_stream(
             # must never pass for a whole one. That reply is usually tool calls with no text,
             # so returning it would show a blank answer and throw away everything already
             # read. Drop it and make one last call with tools off, so the model answers from
-            # the results it has. (The tools are still sent: earlier turns contain tool calls.)
+            # the results it has. (The tools are still listed: earlier turns contain tool calls.)
             status = "round_cap"
             round_cap_reached = True
-            response = call(_with_cap_notice(loop_messages), tool_choice={"type": "none"})
+            reply = call([*history, Message(role="user", text=ROUND_CAP_NOTICE)], tools_enabled=False)
             break
 
-        tool_results = []
-        for block in response.content:
-            if getattr(block, "type", None) != "tool_use":
-                continue
-            outcome = execute_tool_call(block.name, block.input, catalog=catalog, state=state)
+        results = []
+        for tool_call in reply.tool_calls:
+            outcome = execute_call(tool_call, catalog=catalog, state=state)
             if not outcome["ok"]:
-                logger.warning("tool call failed: op=%s error=%s", block.name, str(outcome["error"])[:500])
+                logger.warning("tool call failed: op=%s error=%s", tool_call.name, str(outcome["error"])[:500])
             entry = {
-                "op": block.name,
-                "args": block.input,
+                "op": tool_call.name,
+                "args": tool_call.arguments,
                 "ok": outcome["ok"],
                 "result": outcome["result"],
                 "summary": outcome["summary"],
@@ -184,28 +169,28 @@ def run_conversation_stream(
             }
             tool_calls.append(entry)
             yield {"event": "tool_call", "i": len(tool_calls), **entry}
-            if outcome["ok"]:
-                tool_results.append(
-                    {"type": "tool_result", "tool_use_id": block.id, "content": tool_result_content(outcome)}
+            results.append(
+                Message(
+                    role="tool",
+                    tool_call_id=tool_call.id,
+                    text=tool_result_content(outcome) if outcome["ok"] else outcome["error"],
+                    is_error=not outcome["ok"],
                 )
-            else:
-                tool_results.append(
-                    {"type": "tool_result", "tool_use_id": block.id, "content": outcome["error"], "is_error": True}
-                )
-        # The reply goes back whole (thinking blocks included): Sonnet 5.5 requires it.
-        loop_messages.append({"role": "assistant", "content": response.content})
-        loop_messages.append({"role": "user", "content": tool_results})
+            )
+        # The reply goes back whole (the connector keeps whatever it needs in it).
+        history.append(reply.message)
+        history.extend(results)
 
     sources = state.registry.sources
-    answer = strip_sources_section(joined_text(response.content))
-    refusal = response.stop_reason == "refusal"
+    answer = strip_sources_section(reply.text)
+    refusal = reply.stop == "refused"
     if refusal:
         status = "refused"
     if not answer:
         # Also covers the tools-off call at the round cap. Without this the turn would
         # return an empty answer with status "ok".
         status = "refused" if refusal else "no_answer"
-        answer = REFUSED_TEXT if refusal else NO_ANSWER_TEXT.format(reason=response.stop_reason)
+        answer = REFUSED_TEXT if refusal else NO_ANSWER_TEXT.format(reason=reply.stop_detail)
     elif cited_numbers(answer, len(sources)):
         # The full list, so entry n is still source [n]. An answer that cites no shown
         # passage (a decline, a document-list answer) gets no list; the meta and done events
@@ -229,10 +214,10 @@ def run_conversation_stream(
         "status": status,
         "round_cap_reached": round_cap_reached,
         # The last reply stopped because it ran out of room, not because it was finished.
-        "truncated": response.stop_reason == "max_tokens",
+        "truncated": reply.stop == "max_tokens",
         "rounds": round_num,
         "tool_calls": tool_calls,
         "model": model,
-        "model_reported": getattr(response, "model", None) or None,
+        "model_reported": reply.model_reported or None,
         "usage": usage,
     }

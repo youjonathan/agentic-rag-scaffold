@@ -1,4 +1,5 @@
-"""Per-model request options, kept in data (`models.json`) rather than code.
+"""Per-model request options for Claude, kept in data (`models.json`) rather than code.
+Only `anthropic_model.py` imports this module.
 
 Different Claude models accept different request options, and the rules change with each
 release (a model may reject `temperature`, or reject one value of `thinking`). Putting them
@@ -50,13 +51,14 @@ def _load(path: Path) -> dict[str, dict]:
 _MODELS = _load(Path(__file__).with_name("models.json"))
 
 
-def request_kwargs(model: str, temperature: float) -> dict:
-    """The sampling and thinking keyword arguments `model` accepts; splat into `messages.create`."""
+def request_kwargs(model: str, temperature: float | None) -> dict:
+    """The sampling and thinking keyword arguments `model` accepts; splat into `messages.create`.
+    A `temperature` of None is never sent."""
     entry = _MODELS.get(model)
     if entry is None:
-        return {"temperature": temperature}
+        return {} if temperature is None else {"temperature": temperature}
     kwargs = {k: v for k, v in entry["request"].items() if k != "temperature"}
-    if entry["request"].get("temperature") == _CALLER_TEMPERATURE:
+    if entry["request"].get("temperature") == _CALLER_TEMPERATURE and temperature is not None:
         kwargs["temperature"] = temperature
     return kwargs
 

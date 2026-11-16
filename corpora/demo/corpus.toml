@@ -32,8 +32,6 @@ search_top_k = 50
 # Evaluation questions for this set. The file is written separately and may not exist yet;
 # loading this setup file only resolves the path.
 eval_set = "eval_set.json"
-# The model that judges answers during evaluation.
-eval_judge_model = "claude-sonnet-5-5"
 
 
 [qdrant]
@@ -98,6 +96,7 @@ top_n = 10
 [generation]
 # Answers (needs ANTHROPIC_API_KEY). A model that rejects `temperature` is handled in
 # src/llm/models.json, not here.
+provider = "anthropic"
 model = "claude-sonnet-5-5"
 # Sent only to a model whose models.json entry has "temperature": "caller", or to a model not
 # listed there at all. Neither model this file names accepts it (both entries omit it), so
@@ -109,8 +108,15 @@ max_tokens = 4096
 
 [condense]
 # The cheap model that rewrites a follow-up question into one standalone search query.
+provider = "anthropic"
 model = "claude-haiku-5-5"
 max_tokens = 200
+
+
+[judge]
+# The model that judges answers during evaluation.
+provider = "anthropic"
+model = "claude-sonnet-5-5"
 
 
 # One [[documents]] table per file. `id` and `file` are required; the rest feeds the sources

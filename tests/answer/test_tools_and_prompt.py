@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from answer_fakes import PASSAGES, passage
@@ -23,10 +24,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def test_allowed_args_are_derived_from_the_schemas():
     for tool in TOOLS:
-        assert ALLOWED_ARGS[tool["name"]] == set(tool["input_schema"]["properties"])
+        assert ALLOWED_ARGS[tool.name] == set(tool.parameters["properties"])
     assert unknown_args("search", {"document_ids": ["a"], "query": "x", "bogus": 1}) == ["bogus", "query"]
     assert unknown_args("no_such_tool", {"a": 1}) == ["a"]
-    assert {t["name"] for t in TOOLS} == {
+    assert {t.name for t in TOOLS} == {
         "search", "read_around", "list_sections", "read_section", "catalog_count",
         "catalog_list_documents", "catalog_distinct_values", "catalog_get_record", "catalog_describe",
     }
@@ -62,7 +63,7 @@ def test_nothing_in_src_prompts_or_schemas_is_specific_to_the_demo_documents(tmp
     """The prompt and the tool schemas are used with any document set. Their examples must not
     carry the demo's author, document count or titles. (A different set's own description
     is used here, so only text written in `src/` can fail this.)"""
-    shipped = system_prompt(tmp_corpus()) + json.dumps(TOOLS)
+    shipped = system_prompt(tmp_corpus()) + json.dumps([asdict(t) for t in TOOLS])
     for demo_only in ("National Institute", "NIST", "Standards and Technology", "6 documents", "AI RMF"):
         assert demo_only not in shipped, demo_only
 

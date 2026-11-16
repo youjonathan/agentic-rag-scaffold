@@ -1,1 +1,1 @@
-"""Model access: the one Anthropic client and per-model request options."""
+"""Model access: one neutral message format, a connector per model family, and a registry."""

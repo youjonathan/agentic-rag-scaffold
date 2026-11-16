@@ -433,7 +433,7 @@ def _header(config, entries, *, retrieval_only, setup_path, eval_set_path, now) 
         "models": {
             "answer": None if retrieval_only else config.generation.model,
             "condense": None if retrieval_only else config.condense.model,
-            "judge": None if retrieval_only else config.eval_judge_model,
+            "judge": None if retrieval_only else config.judge.model,
             "embedding": config.embedding.model,
             "rerank": config.rerank.model,
         },
@@ -465,7 +465,7 @@ def run(
 
     `answer_fn(messages, config)` returns the answering service's result dict (default:
     `src.answer.service.answer_conversation`); `judge_fn(prompt)` returns the judge's reply
-    text (default: Claude via `src.evaluation.judge.default_judge_fn`). With
+    text (default: the `[judge]` model via `src.evaluation.judge.default_judge_fn`). With
     `retrieval_only`, neither is used: `retrieve_fn(client, question, config)` (default
     `src.retrieval.retrieve`) is scored for retrieval only, so a run needs no model and no
     paid key with the local providers. Defaults are imported lazily."""
@@ -488,7 +488,10 @@ def run(
     else:
         if answer_fn is None:
             from src.answer.service import answer_conversation as answer_fn
-        judge_fn = judge_fn or judge.default_judge_fn(config.eval_judge_model)
+        if judge_fn is None:
+            from src.llm.registry import get_model
+
+            judge_fn = judge.default_judge_fn(get_model(config.judge))
 
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(header) + "\n")

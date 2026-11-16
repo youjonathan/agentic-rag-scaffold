@@ -1,8 +1,8 @@
 """The real modules together, with no network: ingest a tiny corpus into a local Qdrant folder,
-run the real answer loop against a scripted Anthropic client, then run the real evaluation.
+run the real answer loop against a scripted model, then run the real evaluation.
 
 Only three things are faked: the embedding functions (deterministic word hashing, so search
-ranks by shared words), the Anthropic client (a script of replies) and the evaluation judge.
+ranks by shared words), the model (a script of replies) and the evaluation judge.
 Parsing, chunking, the Qdrant store, hybrid search, rerank (provider "none"), reading inside a
 document, the document list, the tools, the citation numbering and the report are all real.
 """
@@ -12,7 +12,7 @@ import re
 import zlib
 
 import pytest
-from answer_fakes import FakeAnthropic, text_response, tool_response
+from answer_fakes import ScriptedModel, text_response, tool_response
 from evalfakes import fake_judge_fn
 from pdf_fixture import make_pdf
 
@@ -146,9 +146,9 @@ def corpus(tmp_corpus, tmp_path, monkeypatch):
 
 
 def ask(config, client, script, question="What is this?", **kw):
-    fake = FakeAnthropic(*script)
+    fake = ScriptedModel(*script)
     result = answer_conversation(
-        [{"role": "user", "content": question}], config, client=fake, qdrant_client=client, **kw
+        [{"role": "user", "content": question}], config, llm=fake, condense_llm=fake, qdrant_client=client, **kw
     )
     return result, fake
 
@@ -287,8 +287,8 @@ def test_missing_section_is_ok_with_a_note(corpus):
     assert "no section named 'Nonexistent'" in call["result"]["note"]
     assert "Setup" in call["result"]["note"] and "Safety" in call["result"]["note"]
     # It went back to the model as an ordinary result, not an error.
-    sent = fake.calls[1]["messages"][-1]["content"][0]
-    assert sent["type"] == "tool_result" and "is_error" not in sent
+    sent = fake.calls[1]["messages"][-1]
+    assert sent.role == "tool" and sent.is_error is False
     assert result["chunks"] == [] and "Sources Used" not in result["answer"]
     assert result["status"] == "ok"
 
@@ -323,10 +323,9 @@ def test_round_cap_makes_one_last_call_with_tools_off(corpus):
     assert len(result["tool_calls"]) == MAX_TOOL_ROUNDS - 1
     assert result["answer"].strip()
     assert len(fake.calls) == MAX_TOOL_ROUNDS + 1
-    assert [c.get("tool_choice") for c in fake.calls[:-1]] == [None] * MAX_TOOL_ROUNDS
-    assert fake.calls[-1]["tool_choice"] == {"type": "none"}
-    notice = fake.calls[-1]["messages"][-1]["content"][-1]
-    assert notice == {"type": "text", "text": ROUND_CAP_NOTICE}
+    assert [c["tools_enabled"] for c in fake.calls] == [True] * MAX_TOOL_ROUNDS + [False]
+    notice = fake.calls[-1]["messages"][-1]
+    assert (notice.role, notice.text) == ("user", ROUND_CAP_NOTICE)
 
 
 # --- the evaluation runner over the same pieces -------------------------------------------------
@@ -367,7 +366,7 @@ def _eval_entries() -> list[dict]:
 
 def test_evaluation_runs_over_the_real_pipeline(corpus, tmp_path):
     config, client = corpus
-    fake = FakeAnthropic(
+    fake = ScriptedModel(
         # e1
         tool_response(("search", {"document_ids": ["report"]})),
         text_response("The harbour inspection happens every spring [1]."),
@@ -383,7 +382,7 @@ def test_evaluation_runs_over_the_real_pipeline(corpus, tmp_path):
     )
 
     def answer_fn(messages, cfg):
-        return answer_conversation(messages, cfg, client=fake, qdrant_client=client)
+        return answer_conversation(messages, cfg, llm=fake, condense_llm=fake, qdrant_client=client)
 
     out = runner.run(
         config, _eval_entries(), answer_fn=answer_fn, judge_fn=fake_judge_fn, out_path=tmp_path / "run.jsonl"

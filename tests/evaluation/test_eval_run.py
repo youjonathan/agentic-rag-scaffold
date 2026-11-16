@@ -29,7 +29,7 @@ def test_header_records_settings_and_hashes(full_run, demo_config):
     assert header["n_entries"] == len(ENTRIES)
     assert header["retrieval_only"] is False
     assert header["models"]["answer"] == demo_config.generation.model
-    assert header["models"]["judge"] == demo_config.eval_judge_model
+    assert header["models"]["judge"] == demo_config.judge.model
     assert header["providers"] == {"embedding": "local", "rerank": "local"}
     assert len(header["eval_set_sha256"]) == 64
     assert len(header["setup_sha256"]) == 64

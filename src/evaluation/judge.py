@@ -15,13 +15,17 @@ import re
 import time
 from collections.abc import Callable
 
+from src.llm.base import ChatModel, TransientModelError
+from src.llm.types import Message
+
 TERMINAL_LABELS = ("answered", "declined", "partial")
 CORRECTNESS_VERDICTS = ("correct", "partially_correct", "incorrect")
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
-# Judge call retry policy: rate limits, connection blips and 5xx statuses are retried with a
-# short backoff; any other failure (a 4xx, a bad request) is raised at once.
+# Judge call retry policy: a failure the connector marks transient (rate limits, connection
+# blips, 5xx statuses) is retried with a short backoff; any other failure (a bad request) is
+# raised at once.
 _JUDGE_ATTEMPTS = 3
 _JUDGE_BACKOFF_S = (2.0, 6.0)
 _JUDGE_MAX_TOKENS = 300
@@ -153,34 +157,22 @@ def judge_correctness(
     return parse_judge_json(raw, "verdict", CORRECTNESS_VERDICTS)
 
 
-def default_judge_fn(model: str, *, sleep: Callable[[float], None] = time.sleep) -> Callable[[str], str]:
-    """A judge function that calls Claude `model` (needs ANTHROPIC_API_KEY). The client comes
-    from `src.llm.claude_client`, the only place one is built; imports are lazy so this module
-    loads with no SDK and no key. Sampling is as deterministic as the model allows."""
+def default_judge_fn(llm: ChatModel, *, sleep: Callable[[float], None] = time.sleep) -> Callable[[str], str]:
+    """A judge function that sends each prompt to `llm` (build it with `src.llm.registry.get_model`
+    from the setup file's `[judge]` table). Sampling is as deterministic as the model allows."""
 
     def judge_fn(prompt: str) -> str:
-        import anthropic
-
-        from src.llm.claude_client import get_client
-        from src.llm.model_params import joined_text, request_kwargs
-
-        def transient(exc: Exception) -> bool:
-            if isinstance(exc, anthropic.RateLimitError | anthropic.APIConnectionError):
-                return True
-            # 5xx includes 529, Anthropic's "overloaded" status; a 4xx is our mistake, not retried.
-            return isinstance(exc, anthropic.APIStatusError) and exc.status_code >= 500
-
         for attempt in range(_JUDGE_ATTEMPTS):
             try:
-                response = get_client().messages.create(
-                    model=model,
+                reply = llm.complete(
+                    system="",
+                    messages=[Message(role="user", text=prompt)],
                     max_tokens=_JUDGE_MAX_TOKENS,
-                    messages=[{"role": "user", "content": prompt}],
-                    **request_kwargs(model, 0),
+                    temperature=0,
                 )
-                return joined_text(response.content)
-            except Exception as exc:
-                if not transient(exc) or attempt == _JUDGE_ATTEMPTS - 1:
+                return reply.text
+            except TransientModelError:
+                if attempt == _JUDGE_ATTEMPTS - 1:
                     raise
                 sleep(_JUDGE_BACKOFF_S[attempt])
         raise AssertionError("unreachable")  # pragma: no cover

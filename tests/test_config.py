@@ -8,6 +8,7 @@ from src.config import (
     DEFAULT_CORPUS_PATH,
     ConfigError,
     CorpusConfig,
+    JudgeSettings,
     api_key,
     load_corpus,
     require_api_keys,
@@ -47,7 +48,8 @@ def test_demo_defaults_and_resolved_paths(demo_config):
     assert demo_config.qdrant.url is None
     assert demo_config.qdrant.path == demo_config.root / ".index" / "qdrant"
     assert demo_config.qdrant.collection == "demo"
-    assert demo_config.eval_judge_model == "claude-sonnet-5-5"
+    assert demo_config.judge.model == "claude-sonnet-5-5" and demo_config.judge.provider == "anthropic"
+    assert demo_config.generation.provider == demo_config.condense.provider == "anthropic"
 
 
 def test_missing_eval_set_file_does_not_fail(demo_config):
@@ -62,7 +64,7 @@ def test_tiny_corpus_loads_with_defaults(tmp_corpus):
     assert config.generation.temperature == 0.2
     assert config.embedding.batch_size == 100
     assert config.eval_set is None
-    assert config.eval_judge_model == "test-generation-model"
+    assert config.judge == JudgeSettings(model="test-generation-model")  # no [judge]: the answering model
     assert config.qdrant.collection == "tiny"
 
 
@@ -302,6 +304,119 @@ def test_api_key_loads_dotenv_lazily(monkeypatch):
     assert calls == []
     api_key("COHERE_API_KEY")
     assert calls == [1]
+
+
+# --- model roles: provider, base_url, key_env, [judge] ---------------------------------------------
+
+
+def test_model_roles_default_to_anthropic_with_its_default_key_name(tmp_corpus):
+    config = tmp_corpus()
+    for role in (config.generation, config.condense, config.judge):
+        assert role.provider == "anthropic" and role.base_url is None and role.key_env is None
+        assert role.key_name == "ANTHROPIC_API_KEY"
+
+
+def test_each_role_reads_its_own_provider_fields(tmp_corpus):
+    toml = tmp_corpus.toml.replace(
+        '[generation]\nmodel = "test-generation-model"',
+        '[generation]\nprovider = "anthropic"\nmodel = "test-generation-model"\nbase_url = "http://localhost:4000"\nkey_env = "PROXY_KEY"',
+    ) + '\n[judge]\nmodel = "test-judge-model"\nkey_env = ""\n'
+    config = tmp_corpus(toml=toml)
+    assert config.generation.base_url == "http://localhost:4000" and config.generation.key_name == "PROXY_KEY"
+    assert config.condense.key_name == "ANTHROPIC_API_KEY"
+    assert config.judge.model == "test-judge-model" and config.judge.key_name == "" and config.judge.provider == "anthropic"
+
+
+def test_a_judge_table_does_not_inherit_the_generation_key_settings(tmp_corpus):
+    toml = tmp_corpus.toml.replace(
+        'model = "test-generation-model"', 'model = "test-generation-model"\nkey_env = "PROXY_KEY"'
+    ) + '\n[judge]\nmodel = "test-judge-model"\n'
+    assert tmp_corpus(toml=toml).judge.key_name == "ANTHROPIC_API_KEY"
+
+
+def test_without_a_judge_table_the_judge_is_reached_like_the_answering_model(tmp_corpus):
+    toml = tmp_corpus.toml.replace(
+        'model = "test-generation-model"', 'model = "test-generation-model"\nbase_url = "http://localhost:4000"\nkey_env = ""'
+    )
+    config = tmp_corpus(toml=toml)
+    assert config.judge == JudgeSettings(
+        model="test-generation-model", provider="anthropic", base_url="http://localhost:4000", key_env=""
+    )
+
+
+def test_the_old_top_level_judge_setting_is_gone(tmp_corpus):
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml='eval_judge_model = "x"\n' + tmp_corpus.toml)
+    assert_names(exc, "eval_judge_model", "not a known setting")
+
+
+def test_a_judge_table_needs_a_model(tmp_corpus):
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=tmp_corpus.toml + '\n[judge]\nkey_env = ""\n')
+    assert_names(exc, "judge.model", "required")
+
+
+@pytest.mark.parametrize("table", ["generation", "condense", "judge"])
+def test_unknown_provider_names_the_allowed_ones(tmp_corpus, table):
+    toml = tmp_corpus.toml + ('\n[judge]\nmodel = "j"\n' if table == "judge" else "")
+    toml = toml.replace(f"[{table}]\n", f'[{table}]\nprovider = "carrier-pigeon"\n')
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=toml)
+    assert_names(exc, f"{table}.provider", "anthropic", "carrier-pigeon")
+
+
+def test_base_url_must_be_an_http_address(tmp_corpus):
+    with pytest.raises(ConfigError) as exc:
+        broken(tmp_corpus, 'model = "test-condense-model"', 'model = "test-condense-model"\nbase_url = "localhost:11434"')
+    assert_names(exc, "condense.base_url", "http")
+
+
+def test_key_env_is_accepted_though_it_has_key_in_its_name(tmp_corpus):
+    config = broken(tmp_corpus, 'model = "test-condense-model"', 'model = "test-condense-model"\nkey_env = "MY_CONDENSE_KEY"')
+    assert config.condense.key_env == "MY_CONDENSE_KEY"
+
+
+@pytest.mark.parametrize("value", ["sk-ant-abc123", "has space", "9STARTS_WITH_DIGIT"])
+def test_key_env_must_be_a_variable_name_so_a_pasted_key_is_refused(tmp_corpus, value):
+    with pytest.raises(ConfigError) as exc:
+        broken(tmp_corpus, 'model = "test-condense-model"', f'model = "test-condense-model"\nkey_env = "{value}"')
+    assert_names(exc, "condense.key_env", "NAME of an environment variable")
+    assert value not in str(exc.value)  # the refused text is never echoed back
+
+
+@pytest.mark.parametrize("field", ["api_key", "token", "anthropic_key"])
+def test_key_looking_fields_are_still_refused_in_every_model_table(tmp_corpus, field):
+    with pytest.raises(ConfigError) as exc:
+        broken(tmp_corpus, 'model = "test-condense-model"', f'model = "test-condense-model"\n{field} = "x"')
+    assert_names(exc, f"condense.{field}", ".env")
+
+
+def test_required_api_keys_come_from_the_configured_providers(tmp_corpus, demo_config):
+    from dataclasses import replace
+
+    assert required_api_keys(demo_config, judging=True) == ["ANTHROPIC_API_KEY"]  # one key, listed once
+    custom = replace(
+        demo_config,
+        generation=replace(demo_config.generation, key_env="ANSWER_KEY"),
+        judge=replace(demo_config.judge, key_env="JUDGE_KEY"),
+    )
+    assert required_api_keys(custom) == ["ANSWER_KEY", "ANTHROPIC_API_KEY"]  # answering + rewriting
+    assert required_api_keys(custom, answering=False, judging=True) == ["JUDGE_KEY"]
+    assert required_api_keys(custom, judging=True) == ["ANSWER_KEY", "ANTHROPIC_API_KEY", "JUDGE_KEY"]
+
+
+def test_a_setup_that_needs_no_keys_asks_for_none(demo_config):
+    from dataclasses import replace
+
+    keyless = replace(
+        demo_config,
+        generation=replace(demo_config.generation, key_env=""),
+        condense=replace(demo_config.condense, key_env=""),
+        judge=replace(demo_config.judge, key_env=""),
+    )
+    assert required_api_keys(keyless, judging=True) == []
+    hosted = replace(keyless, embedding=replace(keyless.embedding, provider="openai"))
+    assert required_api_keys(hosted, judging=True) == ["OPENAI_API_KEY"]
 
 
 def test_required_api_keys_follow_the_providers_and_the_command(tmp_corpus, demo_config):

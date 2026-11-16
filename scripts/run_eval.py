@@ -5,7 +5,8 @@
     python scripts/run_eval.py report RUN.jsonl [RUN2.jsonl] [--per-question]
 
 A full run asks every question through the answering pipeline and judges each reply, so it
-needs ANTHROPIC_API_KEY (and the keys of any non-local providers in the setup file).
+needs the keys of the model providers named in the setup file (and of any non-local embedding or
+rerank providers).
 `--retrieval-only` calls no model and no judge and scores only retrieval, which needs no paid
 key with the local providers. Run files go under runs/, which git ignores.
 """
@@ -26,6 +27,7 @@ from src.config import (  # noqa: E402
 )
 from src.evaluation import runner  # noqa: E402
 from src.evaluation.report import format_report  # noqa: E402
+from src.llm.base import ModelError  # noqa: E402
 from src.store import IndexNotFoundError  # noqa: E402
 
 
@@ -47,7 +49,7 @@ def cmd_run(args) -> int:
         print(f"Error: {exc}")
         return 1
     if not args.retrieval_only:
-        require_api_keys(*required_api_keys(config))
+        require_api_keys(*required_api_keys(config, judging=True))
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     suffix = "retrieval" if args.retrieval_only else "full"
     out_path = Path(args.out) if args.out else REPO_ROOT / "runs" / f"{stamp}-{config.name}-{suffix}.jsonl"
@@ -61,7 +63,7 @@ def cmd_run(args) -> int:
             eval_set_path=config.eval_set,
             progress=_progress,
         )
-    except IndexNotFoundError as exc:  # nothing ingested yet: one clear line, not a traceback
+    except (IndexNotFoundError, ModelError) as exc:  # nothing ingested, or a model is unreachable: one clear line, not a traceback
         print(f"Error: {exc}")
         return 1
     print(f"run file: {out_path}\n")

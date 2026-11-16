@@ -22,18 +22,23 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from src.llm.registry import PROVIDERS
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CORPUS_PATH = REPO_ROOT / "corpora" / "demo" / "corpus.toml"
 CORPUS_CONFIG_ENV = "CORPUS_CONFIG"
 
 EMBEDDING_PROVIDERS = ("openai", "local")
 RERANK_PROVIDERS = ("cohere", "local", "none")
+LLM_PROVIDERS = tuple(PROVIDERS)  # the model providers `src/llm/registry.py` has a connector for
 
 # Document ids become part of passage ids (`{document_id}_s{section}_c{chunk}`), whose
 # separator is an underscore, so an id uses lowercase letters, digits and hyphens only.
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-# Field names that look like they hold a credential.
+# Field names that look like they hold a credential. (`key_env` does not: it ends in "env", and
+# its value is the NAME of an environment variable, never a key.)
 _SECRET_NAME = re.compile(r"(?:^|_)(?:key|token|secret|password)$")
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 class ConfigError(ValueError):
@@ -85,16 +90,38 @@ class RerankSettings:
 
 
 @dataclass(frozen=True)
-class GenerationSettings:
+class ModelSettings:
+    """Which model a role (answering, question rewriting, judging) calls, and how to reach it."""
+
     model: str
+    provider: str = "anthropic"  # one of LLM_PROVIDERS
+    base_url: str | None = None  # None: the provider's own address
+    # The NAME of the environment variable holding the key (never the key). None: the
+    # provider's default name; "": no key is needed (a local server).
+    key_env: str | None = None
+
+    @property
+    def key_name(self) -> str:
+        """The environment variable holding this model's key, or "" if none is needed."""
+        if self.key_env is not None:
+            return self.key_env
+        return PROVIDERS[self.provider].default_key_env
+
+
+@dataclass(frozen=True)
+class GenerationSettings(ModelSettings):
     temperature: float = 0.2
     max_tokens: int = 4096
 
 
 @dataclass(frozen=True)
-class CondenseSettings:
-    model: str
+class CondenseSettings(ModelSettings):
     max_tokens: int = 200
+
+
+@dataclass(frozen=True)
+class JudgeSettings(ModelSettings):
+    """The model that judges answers during evaluation."""
 
 
 @dataclass(frozen=True)
@@ -112,7 +139,7 @@ class CorpusConfig:
     generation: GenerationSettings
     condense: CondenseSettings
     eval_set: Path | None  # resolved path only; the file may not exist yet
-    eval_judge_model: str
+    judge: JudgeSettings
 
 
 _REQUIRED = object()
@@ -138,11 +165,11 @@ class _Table:
             self.fail(key, "is required but missing")
         return default
 
-    def text(self, key: str, default: Any = _REQUIRED) -> str | None:
+    def text(self, key: str, default: Any = _REQUIRED, *, allow_empty: bool = False) -> str | None:
         value = self._get(key, default)
         if key not in self.data:
             return value
-        if not isinstance(value, str) or not value.strip():
+        if not isinstance(value, str) or not (value.strip() or allow_empty):
             self.fail(key, f"must be a non-empty string (got {value!r})")
         return value.strip()
 
@@ -163,8 +190,8 @@ class _Table:
             self.fail(key, f"must be a number >= {minimum} (got {value!r})")
         return value
 
-    def choice(self, key: str, allowed: tuple[str, ...]) -> str:
-        value = self._get(key, _REQUIRED)
+    def choice(self, key: str, allowed: tuple[str, ...], default: Any = _REQUIRED) -> str:
+        value = self._get(key, default)
         if value not in allowed:
             self.fail(key, f"must be one of {', '.join(allowed)} (got {value!r})")
         return value
@@ -300,6 +327,26 @@ def _rerank(table: _Table) -> RerankSettings:
     return settings
 
 
+def _model_fields(table: _Table) -> dict[str, Any]:
+    """The fields every model role shares: provider, model, base_url, key_env."""
+    base_url = table.text("base_url", None)
+    if base_url is not None and not base_url.startswith(("http://", "https://")):
+        table.fail("base_url", f"must start with http:// or https:// (got {base_url!r})")
+    key_env = table.text("key_env", None, allow_empty=True)
+    if key_env and not _ENV_NAME.fullmatch(key_env):
+        table.fail(
+            "key_env",
+            "must be the NAME of an environment variable (letters, digits, underscores), not "
+            "the key itself. Keys live in .env (see .env.example)",
+        )
+    return {
+        "provider": table.choice("provider", LLM_PROVIDERS, "anthropic"),
+        "model": table.text("model"),
+        "base_url": base_url,
+        "key_env": key_env,
+    }
+
+
 def load_corpus(path: str | Path) -> CorpusConfig:
     """Read and validate a `corpus.toml`; raise `ConfigError` naming the file and field."""
     source = Path(path).expanduser().resolve()
@@ -324,7 +371,7 @@ def load_corpus(path: str | Path) -> CorpusConfig:
 
     generation_table = top.table("generation")
     generation = GenerationSettings(
-        model=generation_table.text("model"),
+        **_model_fields(generation_table),
         temperature=generation_table.number("temperature", 0.2, minimum=0),
         max_tokens=generation_table.integer("max_tokens", 4096),
     )
@@ -332,10 +379,21 @@ def load_corpus(path: str | Path) -> CorpusConfig:
 
     condense_table = top.table("condense")
     condense = CondenseSettings(
-        model=condense_table.text("model"),
+        **_model_fields(condense_table),
         max_tokens=condense_table.integer("max_tokens", 200),
     )
     condense_table.finish()
+
+    # An absent [judge] table means the judge is the answering model, reached the same way.
+    if "judge" in data:
+        judge_table = top.table("judge")
+        judge = JudgeSettings(**_model_fields(judge_table))
+        judge_table.finish()
+    else:
+        judge = JudgeSettings(
+            model=generation.model, provider=generation.provider,
+            base_url=generation.base_url, key_env=generation.key_env,
+        )
 
     eval_set = top.text("eval_set", None)
     config = CorpusConfig(
@@ -354,7 +412,7 @@ def load_corpus(path: str | Path) -> CorpusConfig:
         # Only the path is resolved: the evaluation set is written after the corpus
         # exists, so a missing file is normal here and checked by whoever reads it.
         eval_set=None if eval_set is None else _resolve(root, eval_set),
-        eval_judge_model=top.text("eval_judge_model", generation.model),
+        judge=judge,
     )
     top.finish()
     return config
@@ -375,14 +433,23 @@ def api_key(name: str) -> str | None:
     return os.environ.get(name, "").strip() or None
 
 
-def required_api_keys(config: CorpusConfig, *, answering: bool = True, rerank: bool = True) -> list[str]:
-    """The keys a command needs with this setup file: the Anthropic key when it calls the
-    answering model (`answering`), plus the key of each non-local embedding provider and, when
-    `rerank`, of a Cohere reranker. Every script asks here, so the list is written once."""
-    keys = ["ANTHROPIC_API_KEY"] if answering else []
-    if config.embedding.provider == "openai":
+def required_api_keys(
+    config: CorpusConfig, *, answering: bool = True, rerank: bool = True, judging: bool = False
+) -> list[str]:
+    """The keys a command needs with this setup file: the key of each model it calls
+    (`answering`: the answering and question-rewriting models; `judging`: the judge), the key of a
+    non-local embedding provider and, when `rerank`, of a Cohere reranker. A model that needs no
+    key (`key_env = ""`) adds none, and a key several roles share is listed once. Every script
+    asks here, so the list is written once."""
+    roles = []
+    if answering:
+        roles += [config.generation, config.condense]
+    if judging:
+        roles.append(config.judge)
+    keys = [name for name in dict.fromkeys(role.key_name for role in roles) if name]
+    if config.embedding.provider == "openai" and "OPENAI_API_KEY" not in keys:
         keys.append("OPENAI_API_KEY")
-    if rerank and config.rerank.provider == "cohere":
+    if rerank and config.rerank.provider == "cohere" and "COHERE_API_KEY" not in keys:
         keys.append("COHERE_API_KEY")
     return keys
 

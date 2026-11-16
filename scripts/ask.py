@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.answer.loop import run_conversation_stream  # noqa: E402
 from src.config import load_corpus, require_api_keys, required_api_keys, resolve_corpus_path  # noqa: E402
+from src.llm.base import ModelError  # noqa: E402
 from src.store import IndexNotFoundError  # noqa: E402
 
 
@@ -81,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"\n{event['text']}\n")
             elif event["event"] == "done":
                 done = event
-    except IndexNotFoundError as exc:  # nothing ingested yet: one clear line, not a traceback
+    except (IndexNotFoundError, ModelError) as exc:  # nothing ingested, or the model is unreachable: one clear line, not a traceback
         print(f"Error: {exc}")
         return 1
 
