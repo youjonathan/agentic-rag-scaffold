@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import openai
 
-from src.config import api_key
+from src.config import api_key, env_name_for_message
 from src.llm.base import ModelUnavailableError, TransientModelError
 from src.llm.types import Message, ModelReply, ToolCall, ToolSpec
 
@@ -56,7 +56,7 @@ def get_client(key_env: str, base_url: str | None = None) -> "openai.OpenAI":
     key = api_key(key_env) if key_env else _NO_KEY_PLACEHOLDER
     if not key:
         raise ModelUnavailableError(
-            f"{key_env} is not set. Put it in .env (see .env.example); the model named in "
+            f"{env_name_for_message(key_env)} is not set. Put it in .env (see .env.example); the model named in "
             'the setup file needs it (or set key_env = "" if the server needs no key).'
         )
     return _build_client(key, base_url)
@@ -181,6 +181,7 @@ class OpenAICompatibleModel:
         self._model = settings.model
         self._key_env = settings.key_name
         self._base_url = settings.base_url
+        self._request = dict(settings.request)
         self._client = client
 
     def _where(self) -> str:
@@ -206,7 +207,7 @@ class OpenAICompatibleModel:
         }
         if temperature is not None:
             request["temperature"] = temperature
-        if tools:
+        if tools and tools_enabled:
             request["tools"] = [
                 {
                     "type": "function",
@@ -214,23 +215,25 @@ class OpenAICompatibleModel:
                 }
                 for t in tools
             ]
-            if not tools_enabled:
-                request["tool_choice"] = "none"
+        # With tools off, neither `tools` nor `tool_choice` is sent. `tool_choice: "none"` is
+        # ignored by Ollama (the model still returns tool calls), so the only dependable way
+        # to stop a call is to declare no tools. The history may still hold earlier tool calls
+        # and results: Ollama accepts that (checked against qwen3:8b). OpenAI's documentation
+        # does not say a `tools` list is required to replay tool messages, but that is not
+        # tested here (no paid calls); a server that did insist on `tools` would answer 400,
+        # which is raised as it is.
+        if self._request:
+            # The role's `[<role>.request]` options go in the body as they are. `extra_body`,
+            # not top-level arguments: the SDK merges it into the JSON it sends, so an option
+            # the SDK has no parameter for (Ollama's `think`, a provider's own field) reaches
+            # the server, where a top-level argument it does not know would be a TypeError.
+            request["extra_body"] = dict(self._request)
         client = self._client or get_client(self._key_env, self._base_url)
         try:
-            try:
-                response = client.chat.completions.create(**request)
-            except openai.BadRequestError:
-                if request.get("tool_choice") != "none":
-                    raise
-                # The server does not know tool_choice "none": send no tools for this call.
-                # The model then cannot call one, which is what the caller asked for.
-                request.pop("tool_choice")
-                request.pop("tools")
-                response = client.chat.completions.create(**request)
+            response = client.chat.completions.create(**request)
         except openai.AuthenticationError as exc:
             raise ModelUnavailableError(
-                f"{self._where()} refused the key in {self._key_env or 'the setup file'}: check it is valid."
+                f"{self._where()} refused the key in {env_name_for_message(self._key_env) if self._key_env else 'the setup file'}: check it is valid."
             ) from exc
         except openai.APITimeoutError as exc:
             raise TransientModelError(f"{self._where()} did not answer in time: {exc}") from exc
@@ -243,6 +246,15 @@ class OpenAICompatibleModel:
             raise TransientModelError(f"cannot reach {self._where()}: {exc}") from exc
         except openai.RateLimitError as exc:
             raise TransientModelError(f"{self._where()} is rate limiting: {exc}") from exc
+        except openai.NotFoundError as exc:
+            hint = (
+                f" Pull it first with `ollama pull {self._model}` if the server is Ollama."
+                if self._base_url
+                else " Check the model name in the setup file."
+            )
+            raise ModelUnavailableError(
+                f"{self._where()} has no model named {self._model!r} (404).{hint}"
+            ) from exc
         except openai.APIStatusError as exc:
             if exc.status_code >= 500:
                 raise TransientModelError(f"{self._where()} is not answering right now: {exc}") from exc

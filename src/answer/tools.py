@@ -62,7 +62,7 @@ _DEFINITIONS = [
             "top-ranked passages; each passage's 'n' is the number to cite it with, like [1]. "
             "Repeating the same scope in a turn returns the identical passages."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "document_ids": {
@@ -90,7 +90,7 @@ _DEFINITIONS = [
             "this turn. 'passage' is that passage's citation number n. Passages come back in "
             "document order with their own citation numbers."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "passage": {"type": "integer", "description": "Citation number n."},
@@ -111,7 +111,7 @@ _DEFINITIONS = [
             "List a document's section headings, in document order, with the number of "
             "passages in each. The listing is not a passage and has no citation number."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {"document_id": {"type": "string"}},
             "required": ["document_id"],
@@ -125,7 +125,7 @@ _DEFINITIONS = [
             "list_sections (matched case-insensitively). Long sections are cut; the result "
             "then gives 'next_start' to pass as 'start' to continue."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "document_id": {"type": "string"},
@@ -143,7 +143,7 @@ _DEFINITIONS = [
     {
         "name": "catalog_count",
         "description": 'Exact count of documents in the document list matching filters, as "n of N".',
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {"filters": _FILTERS_SCHEMA},
             "required": [],
@@ -157,7 +157,7 @@ _DEFINITIONS = [
             "'n' is ALWAYS the full match count; 'n_returned' and 'truncated' flag a short "
             "list, so never read completeness off the length of the returned list."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "filters": _FILTERS_SCHEMA,
@@ -189,7 +189,7 @@ _DEFINITIONS = [
             "spellings of one person count as two values. 'n_values' is the number of distinct "
             "values; 'n_matched' and 'n_domain' are DOCUMENT counts and never the value count."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "dimension": {"type": "string", "enum": ["author", "year", "source_type", "title"]},
@@ -202,7 +202,7 @@ _DEFINITIONS = [
     {
         "name": "catalog_get_record",
         "description": "One document's full record in the document list, by doc_id.",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {"doc_id": {"type": "string"}},
             "required": ["doc_id"],
@@ -212,12 +212,12 @@ _DEFINITIONS = [
     {
         "name": "catalog_describe",
         "description": "A profile of the whole document list: how many documents, which years and source types.",
-        "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
     },
 ]
 
 # The tools in the repo's neutral format; each connector translates them to its provider's.
-TOOLS = [ToolSpec(d["name"], d["description"], d["input_schema"]) for d in _DEFINITIONS]
+TOOLS = [ToolSpec(d["name"], d["description"], d["parameters"]) for d in _DEFINITIONS]
 
 # Allowed argument names per tool, DERIVED from each tool's own schema (the one the model
 # sees), never kept as a second hand-written list: two lists drift apart the moment either

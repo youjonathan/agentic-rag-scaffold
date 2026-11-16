@@ -16,7 +16,7 @@ Importing this module has no side effects: no `.env` is read until `api_key` is 
 import os
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +38,11 @@ _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # Field names that look like they hold a credential. (`key_env` does not: it ends in "env", and
 # its value is the NAME of an environment variable, never a key.)
 _SECRET_NAME = re.compile(r"(?:^|_)(?:key|token|secret|password)$")
-_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# What `key_env` may hold: an environment-variable name in the usual uppercase style. This
+# refuses a pasted key (`sk-...`, `gsk_...` with its lowercase prefix, `AIza...`).
+_ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
+# Request options the connectors set themselves; a `[<role>.request]` table may not repeat them.
+_RESERVED_REQUEST_OPTIONS = ("model", "messages", "system", "max_tokens", "tools", "tool_choice", "stream")
 
 
 class ConfigError(ValueError):
@@ -99,6 +103,9 @@ class ModelSettings:
     # The NAME of the environment variable holding the key (never the key). None: the
     # provider's default name; "": no key is needed (a local server).
     key_env: str | None = None
+    # Extra request options from the role's `[<role>.request]` table, sent to the provider as
+    # they are (see `src/llm/*_model.py` for how each connector sends them).
+    request: dict[str, Any] = field(default_factory=dict)
 
     @property
     def key_name(self) -> str:
@@ -122,6 +129,8 @@ class CondenseSettings(ModelSettings):
 @dataclass(frozen=True)
 class JudgeSettings(ModelSettings):
     """The model that judges answers during evaluation."""
+
+    max_tokens: int = 300
 
 
 @dataclass(frozen=True)
@@ -328,7 +337,7 @@ def _rerank(table: _Table) -> RerankSettings:
 
 
 def _model_fields(table: _Table) -> dict[str, Any]:
-    """The fields every model role shares: provider, model, base_url, key_env."""
+    """The fields every model role shares: provider, model, base_url, key_env, request."""
     base_url = table.text("base_url", None)
     if base_url is not None and not base_url.startswith(("http://", "https://")):
         table.fail("base_url", f"must start with http:// or https:// (got {base_url!r})")
@@ -337,13 +346,21 @@ def _model_fields(table: _Table) -> dict[str, Any]:
         table.fail(
             "key_env",
             "must be the NAME of an environment variable (letters, digits, underscores), not "
-            "the key itself. Keys live in .env (see .env.example)",
+            "the key itself, written in capitals (for example MY_PROVIDER_API_KEY). Keys "
+            "live in .env (see .env.example)",
         )
+    request: dict[str, Any] = {}
+    if "request" in table.data:
+        request = dict(table.table("request").data)
+        for option in request:
+            if option in _RESERVED_REQUEST_OPTIONS:
+                table.fail(f"request.{option}", "is set by the program for every call and cannot be given here")
     return {
         "provider": table.choice("provider", LLM_PROVIDERS, "anthropic"),
         "model": table.text("model"),
         "base_url": base_url,
         "key_env": key_env,
+        "request": request,
     }
 
 
@@ -361,6 +378,11 @@ def load_corpus(path: str | Path) -> CorpusConfig:
     _reject_secret_fields(data, source)
     root = source.parent
     top = _Table(data, "", source)
+    if "eval_judge_model" in data:
+        raise ConfigError(
+            f"{source}: field 'eval_judge_model' is no longer a setting. Use a [judge] table "
+            'with model = "..." (and provider, base_url, key_env if the judge is not Claude).'
+        )
 
     name = top.text("name")
     documents_dir = _resolve(root, top.text("documents_dir", "documents"))
@@ -387,12 +409,15 @@ def load_corpus(path: str | Path) -> CorpusConfig:
     # An absent [judge] table means the judge is the answering model, reached the same way.
     if "judge" in data:
         judge_table = top.table("judge")
-        judge = JudgeSettings(**_model_fields(judge_table))
+        judge = JudgeSettings(
+            **_model_fields(judge_table),
+            max_tokens=judge_table.integer("max_tokens", 300),
+        )
         judge_table.finish()
     else:
         judge = JudgeSettings(
             model=generation.model, provider=generation.provider,
-            base_url=generation.base_url, key_env=generation.key_env,
+            base_url=generation.base_url, key_env=generation.key_env, request=generation.request,
         )
 
     eval_set = top.text("eval_set", None)
@@ -454,9 +479,16 @@ def required_api_keys(
     return keys
 
 
+def env_name_for_message(name: str) -> str:
+    """`name` for an error message, or a fixed phrase when it is not shaped like a variable
+    name. The loader refuses such a `key_env`, so this only matters for a settings object built
+    another way; a pasted key must never reach a message."""
+    return name if _ENV_NAME.fullmatch(name) else "the variable named in key_env"
+
+
 def require_api_keys(*names: str) -> None:
     """Exit with a clear message listing every missing key; a no-op when all are set."""
-    missing = [name for name in names if not api_key(name)]
+    missing = [env_name_for_message(name) for name in names if not api_key(name)]
     if missing:
         print(f"Error: missing API key(s): {', '.join(missing)}")
         print("Set them in your .env file. See .env.example for the template.")

@@ -63,7 +63,7 @@ ROUND_CAP_NOTICE = (
 # max_tokens reached before any text, a refusal). It is a fixed sentence, never a blank
 # answer, and the turn's status says which case it was: "no_answer" or "refused".
 NO_ANSWER_TEXT = "The model returned no answer text (stop reason: {reason}), so there is no answer to show."
-REFUSED_TEXT = "The model refused to answer (stop reason: refusal), so there is no answer to show."
+REFUSED_TEXT = "The model refused to answer (stop reason: {reason}), so there is no answer to show."
 
 _USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
@@ -147,7 +147,9 @@ def run_conversation_stream(
             # must never pass for a whole one. That reply is usually tool calls with no text,
             # so returning it would show a blank answer and throw away everything already
             # read. Drop it and make one last call with tools off, so the model answers from
-            # the results it has. (The tools are still listed: earlier turns contain tool calls.)
+            # the results it has. Whatever tool calls that last reply still carries (a server
+            # may ignore "no tools") are never run: only its text is used, and with no text
+            # the fixed no-answer sentence below applies.
             status = "round_cap"
             round_cap_reached = True
             reply = call([*history, Message(role="user", text=ROUND_CAP_NOTICE)], tools_enabled=False)
@@ -190,7 +192,8 @@ def run_conversation_stream(
         # Also covers the tools-off call at the round cap. Without this the turn would
         # return an empty answer with status "ok".
         status = "refused" if refusal else "no_answer"
-        answer = REFUSED_TEXT if refusal else NO_ANSWER_TEXT.format(reason=reply.stop_detail)
+        template = REFUSED_TEXT if refusal else NO_ANSWER_TEXT
+        answer = template.format(reason=reply.stop_detail)
     elif cited_numbers(answer, len(sources)):
         # The full list, so entry n is still source [n]. An answer that cites no shown
         # passage (a decline, a document-list answer) gets no list; the meta and done events

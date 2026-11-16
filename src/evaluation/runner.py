@@ -9,6 +9,8 @@ nothing here touches the network on its own.
 Scores per entry are True / False, or None when the score does not apply to that entry; the
 report counts only the entries a score applies to. An entry whose answer or judge call fails
 is recorded with its error and the run goes on; its applicable scores count as not passed.
+Except a `ModelUnavailableError` (a missing key, an unreachable server, a model that is not
+pulled): that stops the whole run, since every later entry would fail the same way.
 """
 
 import hashlib
@@ -23,6 +25,7 @@ from pathlib import Path
 from src.answer.prompt import cited_numbers, split_appended_sources
 from src.config import REPO_ROOT, CorpusConfig
 from src.evaluation import judge
+from src.llm.base import ModelUnavailableError
 
 KINDS = ("single_passage", "multi_step", "document_list", "follow_up", "not_covered")
 CLASSES = ("answerable", "not_covered")
@@ -300,6 +303,8 @@ def _run_entry_full(entry, config, answer_fn, judge_fn) -> dict:
     started = time.perf_counter()
     try:
         result = answer_fn(messages, config)
+    except ModelUnavailableError:
+        raise  # the model cannot be used at all: stop the run, do not record 100 failed entries
     except Exception as exc:
         record = {
             "answer": None, "status": None, "round_cap_reached": False, "sources": [], "trace": [],
@@ -339,6 +344,8 @@ def _run_entry_full(entry, config, answer_fn, judge_fn) -> dict:
                 correctness = judge.judge_correctness(
                     _judge_question(entry), body, entry["gold_answer"], judge_fn
                 )
+        except ModelUnavailableError:
+            raise
         except Exception as exc:
             record["error"] = _error_text("judge", exc)
     record["terminal"] = terminal
@@ -491,7 +498,7 @@ def run(
         if judge_fn is None:
             from src.llm.registry import get_model
 
-            judge_fn = judge.default_judge_fn(get_model(config.judge))
+            judge_fn = judge.default_judge_fn(get_model(config.judge), max_tokens=config.judge.max_tokens)
 
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(header) + "\n")

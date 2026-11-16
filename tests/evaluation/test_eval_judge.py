@@ -74,6 +74,30 @@ def test_default_judge_fn_sends_the_prompt_as_one_user_message_at_temperature_ze
     assert call["temperature"] == 0 and call["max_tokens"] == 300
 
 
+def test_default_judge_fn_uses_the_max_tokens_it_is_given():
+    llm = ScriptedModel(text_response("{}"))
+    judge.default_judge_fn(llm, max_tokens=900)("p")
+    assert llm.calls[0]["max_tokens"] == 900
+
+
+def test_a_full_run_builds_the_judge_with_the_setup_files_max_tokens(demo_config, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from src.evaluation import runner
+
+    seen = {}
+
+    def fake_default_judge_fn(llm, **kw):
+        seen.update(kw)
+        return lambda prompt: "{}"
+
+    monkeypatch.setattr(judge, "default_judge_fn", fake_default_judge_fn)
+    monkeypatch.setattr("src.llm.registry.get_model", lambda settings: object())
+    config = replace(demo_config, judge=replace(demo_config.judge, max_tokens=777))
+    runner.run(config, [], answer_fn=lambda m, c: {}, out_path=tmp_path / "r.jsonl")
+    assert seen == {"max_tokens": 777}
+
+
 def test_default_judge_fn_retries_transient_errors_with_backoff():
     llm = ScriptedModel(TransientModelError("rate limited"), TransientModelError("overloaded"), text_response("ok"))
     sleeps = []

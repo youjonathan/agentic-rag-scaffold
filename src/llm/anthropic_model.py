@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import anthropic
 
-from src.config import api_key
+from src.config import api_key, env_name_for_message
 from src.llm.base import ModelUnavailableError, TransientModelError
 from src.llm.model_params import joined_text, request_kwargs
 from src.llm.types import Message, ModelReply, ToolCall, ToolSpec
@@ -54,7 +54,7 @@ def get_client(key_env: str, base_url: str | None = None) -> "anthropic.Anthropi
     key = api_key(key_env) if key_env else _NO_KEY_PLACEHOLDER
     if not key:
         raise ModelUnavailableError(
-            f"{key_env} is not set. Put it in .env (see .env.example); the Claude model "
+            f"{env_name_for_message(key_env)} is not set. Put it in .env (see .env.example); the Claude model "
             "named in the setup file needs it."
         )
     return _build_client(key, base_url)
@@ -145,6 +145,7 @@ class AnthropicModel:
         self._model = settings.model
         self._key_env = settings.key_name
         self._base_url = settings.base_url
+        self._request = dict(settings.request)
         self._client = client
 
     def complete(
@@ -162,6 +163,9 @@ class AnthropicModel:
             "max_tokens": max_tokens,
             "messages": _blocks_out(messages),
             **request_kwargs(self._model, temperature),
+            # The role's `[<role>.request]` options win over the `models.json` ones, so a
+            # setup file can set (or override) any `messages.create` argument for its model.
+            **self._request,
         }
         if tools:
             request["tools"] = [

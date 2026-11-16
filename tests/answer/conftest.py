@@ -10,7 +10,7 @@ def ops():
 
 
 @pytest.fixture
-def run(demo_config, ops):
+def run(claude_config, ops):
     """`run(llm, messages=None, **kw)` -> the list of events from one turn. `llm` answers and
     rewrites questions alike (replies are taken in order). Retrieval and catalog are fakes; the
     Qdrant client is a placeholder the fakes ignore."""
@@ -20,6 +20,6 @@ def run(demo_config, ops):
         kw.setdefault("condense_llm", llm)
         kw.setdefault("qdrant_client", object())
         messages = messages or [{"role": "user", "content": "What is risk?"}]
-        return list(run_conversation_stream(messages, demo_config, llm=llm, **kw))
+        return list(run_conversation_stream(messages, claude_config, llm=llm, **kw))
 
     return go

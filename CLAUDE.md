@@ -22,7 +22,7 @@ A document set is described by one `corpora/<name>/corpus.toml`, read by `src/co
 4. `.venv/bin/python scripts/ask.py "What four functions make up the AI RMF Core?"`
 5. `.venv/bin/python scripts/run_eval.py run --corpus corpora/demo/corpus.toml`
 
-Steps 2 and 3, and `run_eval.py run --retrieval-only`, call no language model and work without Ollama. Output of the search-only run is saved in `docs/demo-run/`. `ask.py` and a full `run_eval.py run` stop with a one-line message naming a missing key or an unreachable server.
+Steps 2 and 3, and `run_eval.py run --retrieval-only`, call no language model and work without Ollama. Output of the search-only run is saved in `docs/demo-run/`. `ask.py` and a full `run_eval.py run` stop with a one-line message naming a missing key, an unreachable server or a model that is not pulled (in an evaluation run the first such error ends the whole run; other per-question errors are recorded and the run goes on).
 
 ## Checks
 
@@ -34,7 +34,7 @@ Steps 2 and 3, and `run_eval.py run --retrieval-only`, call no language model an
 ## Keys
 
 - Keys live in `.env` (gitignored). `.env.example` lists the names with empty values. Keys are read from the environment through `src.config.api_key`, never from a `corpus.toml`; a key-looking field there is refused.
-- Which keys a run needs depends on each role's provider: `anthropic` reads `ANTHROPIC_API_KEY`; `openai_compatible` reads `OPENAI_API_KEY` unless the role's `key_env` names another variable, and `key_env = ""` needs none (the demo's Ollama setting). `OPENAI_API_KEY` is also read by `embedding.provider = "openai"`, `COHERE_API_KEY` by `rerank.provider = "cohere"`, `QDRANT_API_KEY` by a hosted Qdrant. The demo as shipped needs no key.
+- Which keys a run needs depends on each role's provider: `anthropic` reads `ANTHROPIC_API_KEY`; `openai_compatible` reads `OPENAI_API_KEY` unless the role's `key_env` names another variable, and `key_env = ""` needs none (the demo's Ollama setting). `key_env` must be an uppercase variable name (`^[A-Z_][A-Z0-9_]*$`); anything else, a pasted key included, is refused at load and never printed. `OPENAI_API_KEY` is also read by `embedding.provider = "openai"`, `COHERE_API_KEY` by `rerank.provider = "cohere"`, `QDRANT_API_KEY` by a hosted Qdrant. The demo as shipped needs no key.
 - Tests never use real keys: `tests/conftest.py` removes the key variables and disables `load_dotenv` for every test, and all model, embedding and rerank calls in tests are mocks or fakes. No test reaches Ollama or any hosted service.
 - Network in tests: no test calls a paid or hosted service. One download exists: tiktoken fetches its `cl100k_base` encoding file the first time text is split on a machine and caches it (`src/ingest/chunk.py` loads it on first use, not at import). Only the tests that chunk text need it: `tests/ingest/test_ingest_chunk.py`, `tests/ingest/test_ingest_pipeline.py` and `tests/test_integration.py`. The rest of the suite runs with no network.
 
@@ -42,6 +42,8 @@ Steps 2 and 3, and `run_eval.py run --retrieval-only`, call no language model an
 
 - One place builds the Anthropic client: `src/llm/anthropic_model.py` (`get_client`). Ruff rule TID251 bans the client classes everywhere else. Each connector in `src/llm/` builds its own SDK client in its own file.
 - The answer loop, the rewriter and the judge use only the neutral types in `src/llm/types.py` and the `ChatModel` interface in `src/llm/base.py`; a provider's request format lives in its connector alone. A new connector is one file plus one line in `PROVIDERS` in `src/llm/registry.py`.
+- Each role table (`[generation]`, `[condense]`, `[judge]`) may have a `[<role>.request]` sub-table of request options that a connector sends as written (the chat-completions connector in `extra_body`, the Claude connector merged over `models.json`). The demo sets `reasoning_effort = "none"` there for condense and judge, because qwen3's thinking counts against `max_tokens`; `think = false` has no effect on Ollama's OpenAI-compatible endpoint. `[judge]` has `max_tokens` (default 300).
+- A call with `tools_enabled=False` sends no tools from the chat-completions connector (Ollama ignores `tool_choice: "none"`); the loop never runs a tool call that such a reply still carries.
 - `src/store.get_client` returns a plain Qdrant client, and makes the local folder only when ingestion passes `create=True`; a missing folder or collection on the query side raises `IndexNotFoundError` (the scripts print it as one line and exit 1). The query side (`src/answer/service.default_qdrant_client`, `scripts/search.py`) wraps a server client in `RetryingClient` once and never a local one. A local Qdrant folder allows one open client at a time, so code that opens one closes it (ingestion does).
 - Every relative path in a `corpus.toml` is relative to that file's folder.
 - A local embedding model sets `[embedding] max_tokens` itself (the loader refuses a local setup without it): the model cuts its input at its own limit in its own tokens, and the splitter counts tiktoken tokens. `src/embeddings.py` also refuses any text the local model would cut.

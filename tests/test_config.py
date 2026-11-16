@@ -48,8 +48,15 @@ def test_demo_defaults_and_resolved_paths(demo_config):
     assert demo_config.qdrant.url is None
     assert demo_config.qdrant.path == demo_config.root / ".index" / "qdrant"
     assert demo_config.qdrant.collection == "demo"
-    assert demo_config.judge.model == "claude-sonnet-5-5" and demo_config.judge.provider == "anthropic"
-    assert demo_config.generation.provider == demo_config.condense.provider == "anthropic"
+    # the demo runs free: all three model roles use the local Ollama server and need no key
+    for role in (demo_config.generation, demo_config.condense, demo_config.judge):
+        assert role.provider == "openai_compatible" and role.model == "qwen3:8b"
+        assert role.base_url == "http://localhost:11434/v1" and role.key_env == "" and role.key_name == ""
+    assert demo_config.judge.max_tokens == 300  # enough for the one-sentence JSON answer once thinking is off
+    # thinking is switched off for the two short-output roles, through the request table
+    assert demo_config.condense.request == {"reasoning_effort": "none"}
+    assert demo_config.judge.request == {"reasoning_effort": "none"}
+    assert demo_config.generation.request == {}
 
 
 def test_missing_eval_set_file_does_not_fail(demo_config):
@@ -347,7 +354,7 @@ def test_without_a_judge_table_the_judge_is_reached_like_the_answering_model(tmp
 def test_the_old_top_level_judge_setting_is_gone(tmp_corpus):
     with pytest.raises(ConfigError) as exc:
         tmp_corpus(toml='eval_judge_model = "x"\n' + tmp_corpus.toml)
-    assert_names(exc, "eval_judge_model", "not a known setting")
+    assert_names(exc, "eval_judge_model", "[judge] table", 'model = "..."')
 
 
 def test_a_judge_table_needs_a_model(tmp_corpus):
@@ -376,7 +383,10 @@ def test_key_env_is_accepted_though_it_has_key_in_its_name(tmp_corpus):
     assert config.condense.key_env == "MY_CONDENSE_KEY"
 
 
-@pytest.mark.parametrize("value", ["sk-ant-abc123", "has space", "9STARTS_WITH_DIGIT"])
+@pytest.mark.parametrize(
+    "value",
+    ["sk-ant-abc123", "has space", "9STARTS_WITH_DIGIT", "gsk_FAKEFAKEFAKE0123", "AIzaSyFAKEFAKE0123", "lowercase_name"],
+)
 def test_key_env_must_be_a_variable_name_so_a_pasted_key_is_refused(tmp_corpus, value):
     with pytest.raises(ConfigError) as exc:
         broken(tmp_corpus, 'model = "test-condense-model"', f'model = "test-condense-model"\nkey_env = "{value}"')
@@ -391,43 +401,60 @@ def test_key_looking_fields_are_still_refused_in_every_model_table(tmp_corpus, f
     assert_names(exc, f"condense.{field}", ".env")
 
 
-def test_required_api_keys_come_from_the_configured_providers(tmp_corpus, demo_config):
+def test_the_demo_needs_no_key_for_any_command(demo_config):
+    assert required_api_keys(demo_config, judging=True) == []
+    assert required_api_keys(demo_config, answering=False, judging=True) == []
+
+
+def test_required_api_keys_come_from_the_configured_providers(claude_config):
     from dataclasses import replace
 
-    assert required_api_keys(demo_config, judging=True) == ["ANTHROPIC_API_KEY"]  # one key, listed once
+    assert required_api_keys(claude_config, judging=True) == ["ANTHROPIC_API_KEY"]  # one key, listed once
     custom = replace(
-        demo_config,
-        generation=replace(demo_config.generation, key_env="ANSWER_KEY"),
-        judge=replace(demo_config.judge, key_env="JUDGE_KEY"),
+        claude_config,
+        generation=replace(claude_config.generation, key_env="ANSWER_KEY"),
+        judge=replace(claude_config.judge, key_env="JUDGE_KEY"),
     )
     assert required_api_keys(custom) == ["ANSWER_KEY", "ANTHROPIC_API_KEY"]  # answering + rewriting
     assert required_api_keys(custom, answering=False, judging=True) == ["JUDGE_KEY"]
     assert required_api_keys(custom, judging=True) == ["ANSWER_KEY", "ANTHROPIC_API_KEY", "JUDGE_KEY"]
 
 
-def test_a_setup_that_needs_no_keys_asks_for_none(demo_config):
+def test_an_openai_style_role_reads_openai_api_key_unless_key_env_says_otherwise(tmp_corpus):
+    toml = tmp_corpus.toml.replace(
+        'model = "test-generation-model"', 'provider = "openai_compatible"\nmodel = "gpt-test"'
+    ).replace(
+        'model = "test-condense-model"',
+        'provider = "openai_compatible"\nbase_url = "https://api.groq.com/openai/v1"\n'
+        'key_env = "GROQ_API_KEY"\nmodel = "llama-test"',
+    )
+    config = tmp_corpus(toml=toml)
+    assert required_api_keys(config) == ["OPENAI_API_KEY", "GROQ_API_KEY"]
+
+
+def test_a_setup_that_needs_no_keys_asks_for_none(claude_config):
     from dataclasses import replace
 
     keyless = replace(
-        demo_config,
-        generation=replace(demo_config.generation, key_env=""),
-        condense=replace(demo_config.condense, key_env=""),
-        judge=replace(demo_config.judge, key_env=""),
+        claude_config,
+        generation=replace(claude_config.generation, key_env=""),
+        condense=replace(claude_config.condense, key_env=""),
+        judge=replace(claude_config.judge, key_env=""),
     )
     assert required_api_keys(keyless, judging=True) == []
     hosted = replace(keyless, embedding=replace(keyless.embedding, provider="openai"))
     assert required_api_keys(hosted, judging=True) == ["OPENAI_API_KEY"]
 
 
-def test_required_api_keys_follow_the_providers_and_the_command(tmp_corpus, demo_config):
-    assert required_api_keys(demo_config) == ["ANTHROPIC_API_KEY"]  # local providers need none
-    assert required_api_keys(demo_config, answering=False) == []
+def test_required_api_keys_follow_the_providers_and_the_command(claude_config):
+    assert required_api_keys(claude_config) == ["ANTHROPIC_API_KEY"]  # local embedding and rerank need none
+    assert required_api_keys(claude_config, answering=False) == []
     from dataclasses import replace
 
     hosted = replace(
-        demo_config,
-        embedding=replace(demo_config.embedding, provider="openai"),
-        rerank=replace(demo_config.rerank, provider="cohere"),
+        claude_config,
+        embedding=replace(claude_config.embedding, provider="openai"),
+        rerank=replace(claude_config.rerank, provider="cohere"),
     )
     assert required_api_keys(hosted) == ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "COHERE_API_KEY"]
     assert required_api_keys(hosted, answering=False, rerank=False) == ["OPENAI_API_KEY"]
@@ -449,3 +476,67 @@ def test_require_api_keys_exits_naming_every_missing_key(monkeypatch, capsys):
     assert "COHERE_API_KEY" in out
     assert "OPENAI_API_KEY" not in out
     assert ".env" in out
+
+
+def test_require_api_keys_never_prints_a_name_that_is_not_a_variable_name(monkeypatch, capsys):
+    pasted = "gsk_FAKEFAKEFAKE0123"
+    with pytest.raises(SystemExit):
+        require_api_keys("OPENAI_API_KEY", pasted)
+    out = capsys.readouterr().out
+    assert pasted not in out and "OPENAI_API_KEY" in out and "key_env" in out
+
+
+# --- [<role>.request] and [judge] max_tokens --------------------------------------------------
+
+
+@pytest.mark.parametrize("table", ["generation", "condense", "judge"])
+def test_a_role_may_carry_request_options_sent_as_they_are(tmp_corpus, table):
+    toml = tmp_corpus.toml + '\n[judge]\nmodel = "j"\n'
+    toml = toml.replace(
+        f"[{table}]\n", f'[{table}.request]\nreasoning_effort = "none"\nthinking = {{ type = "disabled" }}\n\n[{table}]\n'
+    )
+    role = getattr(tmp_corpus(toml=toml), table)
+    assert role.request == {"reasoning_effort": "none", "thinking": {"type": "disabled"}}
+
+
+def test_without_a_request_table_the_options_are_empty_and_a_missing_judge_table_copies_generation(tmp_corpus):
+    config = tmp_corpus()
+    assert config.generation.request == config.condense.request == config.judge.request == {}
+    toml = tmp_corpus.toml.replace(
+        'model = "test-generation-model"', 'model = "test-generation-model"\n[generation.request]\ntop_k = 3'
+    )
+    assert tmp_corpus(toml=toml).judge.request == {"top_k": 3}
+
+
+def test_request_must_be_a_table(tmp_corpus):
+    with pytest.raises(ConfigError) as exc:
+        broken(tmp_corpus, 'model = "test-condense-model"', 'model = "test-condense-model"\nrequest = "none"')
+    assert_names(exc, "condense.request", "must be a table")
+
+
+@pytest.mark.parametrize("option", ["model", "max_tokens", "tools", "tool_choice", "messages", "system", "stream"])
+def test_request_may_not_repeat_what_the_program_sets(tmp_corpus, option):
+    toml = tmp_corpus.toml.replace('model = "test-condense-model"', 'model = "test-condense-model"\n[condense.request]\n' + f"{option} = 1")
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=toml)
+    assert_names(exc, f"condense.request.{option}", "set by the program")
+
+
+@pytest.mark.parametrize("field", ["api_key", "token", "anthropic_key"])
+def test_key_looking_fields_are_refused_inside_a_request_table_too(tmp_corpus, field):
+    toml = tmp_corpus.toml.replace(
+        'model = "test-condense-model"', 'model = "test-condense-model"\n[condense.request]\n' + f'{field} = "gsk_FAKE"'
+    )
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=toml)
+    assert_names(exc, f"condense.request.{field}", ".env")
+    assert "gsk_FAKE" not in str(exc.value)
+
+
+def test_judge_max_tokens_defaults_to_300_and_can_be_set(tmp_corpus):
+    assert tmp_corpus().judge.max_tokens == 300
+    config = tmp_corpus(toml=tmp_corpus.toml + '\n[judge]\nmodel = "j"\nmax_tokens = 900\n')
+    assert config.judge.max_tokens == 900
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=tmp_corpus.toml + '\n[judge]\nmodel = "j"\nmax_tokens = 0\n')
+    assert_names(exc, "judge.max_tokens", "positive integer")

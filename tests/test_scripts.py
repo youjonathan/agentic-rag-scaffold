@@ -78,10 +78,10 @@ def test_ask_status_ok_prints_no_loud_line(ask, monkeypatch, capsys):
     assert not any(word in out for word in ("NO ANSWER TEXT", "REFUSED", "ROUND CAP", "DEGRADED"))
 
 
-def test_the_key_list_for_ask_comes_from_the_one_shared_function(monkeypatch, demo_config):
+def test_the_key_list_for_ask_comes_from_the_one_shared_function(monkeypatch, claude_config):
     module = load_script("ask")
     asked = []
-    hosted = replace(demo_config, embedding=replace(demo_config.embedding, provider="openai"))
+    hosted = replace(claude_config, embedding=replace(claude_config.embedding, provider="openai"))
     monkeypatch.setattr(module, "load_corpus", lambda path: hosted)
 
     def stop_after_recording(*names):
@@ -118,6 +118,29 @@ def test_run_eval_on_a_missing_index_prints_one_line_and_exits_1(monkeypatch, de
     assert capsys.readouterr().out == "Error: the local index folder /x does not exist. Run scripts/ingest.py first.\n"
 
 
+def test_a_full_eval_with_an_unavailable_model_prints_one_line_and_exits_1(monkeypatch, demo_config, capsys, tmp_path):
+    import src.answer.service
+    from src.llm.base import ModelUnavailableError
+
+    run_eval = load_script("run_eval")
+    entries = tmp_path / "set.json"
+    entries.write_text(json.dumps({"entries": [
+        {"id": "x", "question": "q?", "kind": "single_passage", "class": "answerable"},
+        {"id": "y", "question": "r?", "kind": "single_passage", "class": "answerable"},
+    ]}))
+    monkeypatch.setattr(run_eval, "load_corpus", lambda path: replace(demo_config, eval_set=entries))
+    asked = []
+
+    def down(messages, config):
+        asked.append(messages)
+        raise ModelUnavailableError("http://localhost:11434/v1 has no model named 'qwen3:8b' (404).")
+
+    monkeypatch.setattr(src.answer.service, "answer_conversation", down)
+    assert run_eval.main(["run", "--out", str(tmp_path / "r.jsonl")]) == 1
+    assert capsys.readouterr().out == "Error: http://localhost:11434/v1 has no model named 'qwen3:8b' (404).\n"
+    assert len(asked) == 1
+
+
 def test_ask_when_the_model_cannot_be_used_prints_one_line_and_exits_1(ask, monkeypatch, capsys):
     from src.llm.base import ModelUnavailableError
 
@@ -130,12 +153,12 @@ def test_ask_when_the_model_cannot_be_used_prints_one_line_and_exits_1(ask, monk
     assert capsys.readouterr().out == "Error: MY_KEY is not set. Put it in .env (see .env.example).\n"
 
 
-def test_a_full_eval_asks_for_the_judges_key_too_and_a_retrieval_run_for_none(monkeypatch, demo_config, tmp_path):
+def test_a_full_eval_asks_for_the_judges_key_too_and_a_retrieval_run_for_none(monkeypatch, claude_config, tmp_path):
     run_eval = load_script("run_eval")
     entries = tmp_path / "set.json"
     entries.write_text(json.dumps({"entries": [{"id": "x", "question": "q?", "kind": "single_passage", "class": "answerable"}]}))
     config = replace(
-        demo_config, eval_set=entries, judge=replace(demo_config.judge, key_env="JUDGE_KEY"),
+        claude_config, eval_set=entries, judge=replace(claude_config.judge, key_env="JUDGE_KEY"),
     )
     monkeypatch.setattr(run_eval, "load_corpus", lambda path: config)
     asked = []

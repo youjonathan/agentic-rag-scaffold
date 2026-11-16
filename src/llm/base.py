@@ -33,8 +33,11 @@ class ChatModel(Protocol):
         max_tokens: int,
         temperature: float | None = None,
     ) -> ModelReply:
-        """One request. `system` may be empty. `tools_enabled=False` with `tools` given means
-        the tools are listed but the model may not call them (the history contains earlier
-        calls, which some providers only accept if the tools are still declared).
+        """One request. `system` may be empty. `tools_enabled=False` means the model may not
+        call a tool in this reply (the history may still contain earlier calls and results).
+        How that is enforced is the connector's business: Claude declares the tools and sets
+        `tool_choice` to none, while the chat-completions connector declares no tools, because
+        some servers (Ollama) ignore `tool_choice: "none"`. A caller still treats any tool
+        call in such a reply as not made: it never runs one.
         `temperature=None` sends none; a connector also drops a temperature its model rejects."""
         ...

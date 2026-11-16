@@ -378,7 +378,7 @@ def test_service_result_carries_all_shown_sources_even_when_the_answer_lists_non
         (text_response(""), "no_answer", NO_ANSWER_TEXT.format(reason="end_turn")),
         (text_response("  \n "), "no_answer", NO_ANSWER_TEXT.format(reason="end_turn")),
         (text_response("", stop="max_tokens"), "no_answer", NO_ANSWER_TEXT.format(reason="max_tokens")),
-        (text_response("", stop="refused"), "refused", REFUSED_TEXT),
+        (text_response("", stop="refused"), "refused", REFUSED_TEXT.format(reason="refusal")),
         # a reply that was only a sources list the program strips leaves no answer either
         (text_response("## Sources\n- made up"), "no_answer", NO_ANSWER_TEXT.format(reason="end_turn")),
     ],
@@ -412,6 +412,41 @@ def test_the_tools_off_call_at_the_round_cap_is_guarded_too(run):
     assert done["status"] == "no_answer" and done["answer"] == NO_ANSWER_TEXT.format(reason="max_tokens")
     assert done["round_cap_reached"] is True  # status says no_answer; the cap is still reported
     assert done["rounds"] == MAX_TOOL_ROUNDS and done["truncated"] is True
+
+
+def test_tool_calls_on_the_tools_off_call_are_never_run_and_their_text_is_the_answer(run, ops):
+    # A server may ignore "no tools" (Ollama ignores tool_choice none): the reply still carries
+    # calls. They are dropped; the text it came with is the answer.
+    rounds = [tool_response(("catalog_describe", {})) for _ in range(MAX_TOOL_ROUNDS - 1)]
+    llm = ScriptedModel(
+        *rounds, tool_response(("search", {})),
+        tool_response(("search", {}), text="Here is what I found; it may be incomplete."),
+    )
+    events = run(llm)
+    done = of(events, "done")[0]
+    assert done["answer"] == "Here is what I found; it may be incomplete."
+    assert done["status"] == "round_cap" and done["round_cap_reached"] is True
+    assert len(done["tool_calls"]) == MAX_TOOL_ROUNDS - 1  # neither pending search ran
+    assert "hybrid_search" not in ops.calls
+    assert len(of(events, "tool_call")) == MAX_TOOL_ROUNDS - 1
+
+
+def test_tool_calls_and_no_text_on_the_tools_off_call_give_the_fixed_no_answer_sentence(run, ops):
+    rounds = [tool_response(("catalog_describe", {})) for _ in range(MAX_TOOL_ROUNDS - 1)]
+    llm = ScriptedModel(*rounds, tool_response(("search", {})), tool_response(("search", {})))
+    done = of(run(llm), "done")[0]
+    assert done["status"] == "no_answer" and done["round_cap_reached"] is True
+    assert done["answer"] == NO_ANSWER_TEXT.format(reason="tool_use")
+    assert len(done["tool_calls"]) == MAX_TOOL_ROUNDS - 1 and "hybrid_search" not in ops.calls
+
+
+def test_the_refused_sentence_uses_the_replys_own_stop_reason(run):
+    reply = ModelReply(
+        text="", stop="refused", stop_detail="content_filter", message=Message(role="assistant")
+    )
+    done = of(run(ScriptedModel(reply)), "done")[0]
+    assert done["status"] == "refused"
+    assert "content_filter" in done["answer"] and "refusal" not in done["answer"]
 
 
 # --- the messages the loop sends ----------------------------------------------------------

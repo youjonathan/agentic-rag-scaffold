@@ -7,6 +7,7 @@ import pytest
 from evalfakes import DOC_A_CHUNK, DOC_B_CHUNK, ENTRIES, fake_answer_fn, fake_judge_fn
 
 from src.evaluation import runner
+from src.llm.base import ModelUnavailableError
 
 
 def read(path):
@@ -74,6 +75,30 @@ def test_a_failing_answer_is_recorded_and_the_run_continues(full_run):
     assert failed["score"]["retrieval_hit"] is False and failed["score"]["correct"] is False
     assert failed["score"]["declined_when_not_covered"] is None
     assert by_id["n2"]["error"] is None  # the entries after it still ran
+
+
+def test_an_unavailable_model_stops_the_whole_run_from_the_answer_step(demo_config, entries, tmp_path):
+    asked = []
+
+    def down(messages, config):
+        asked.append(messages[-1]["content"])
+        raise ModelUnavailableError("the model server is not running")
+
+    with pytest.raises(ModelUnavailableError, match="not running"):
+        runner.run(demo_config, entries, answer_fn=down, judge_fn=fake_judge_fn, out_path=tmp_path / "r.jsonl")
+    assert len(asked) == 1  # the run did not go on to the next question
+
+
+def test_an_unavailable_judge_stops_the_whole_run_too(demo_config, entries, tmp_path):
+    asked = []
+
+    def down(prompt):
+        asked.append(prompt)
+        raise ModelUnavailableError("the judge model is not pulled")
+
+    with pytest.raises(ModelUnavailableError, match="not pulled"):
+        runner.run(demo_config, entries, answer_fn=fake_answer_fn, judge_fn=down, out_path=tmp_path / "r.jsonl")
+    assert len(asked) == 1
 
 
 def test_judge_replies_that_do_not_parse_are_judge_errors_never_guesses(demo_config, entries, tmp_path):

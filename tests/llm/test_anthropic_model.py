@@ -368,3 +368,11 @@ def test_no_other_file_builds_an_anthropic_client():
             if _CONSTRUCTION.search(path.read_text(encoding="utf-8")):
                 offenders.append(str(path.relative_to(REPO_ROOT)))
     assert offenders == []
+
+
+def test_request_options_from_the_setup_file_are_merged_over_the_models_json_ones():
+    client = FakeClient(response([text_block("x")]))
+    settings = ModelSettings(model="claude-sonnet-5-5", request={"thinking": {"type": "disabled"}, "top_k": 5})
+    complete(AnthropicModel(settings, client=client))
+    call = client.calls[0]
+    assert call["thinking"] == {"type": "disabled"} and call["top_k"] == 5

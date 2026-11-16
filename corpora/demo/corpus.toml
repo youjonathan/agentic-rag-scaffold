@@ -111,6 +111,14 @@ top_n = 10
 #            key_env = "GROQ_API_KEY"
 # Claude uses its own connector, provider = "anthropic" (see the production-style blocks).
 # A different model for any role is a change to that role's table alone.
+#
+# Each role table may also have a [<role>.request] sub-table (for example [condense.request]):
+# extra request options sent to the provider exactly as written, on top of what the program
+# sends. What they mean is up to the provider. For provider = "openai_compatible" they go in
+# the request body as extra fields; for provider = "anthropic" they are extra arguments to the
+# messages call and win over src/llm/models.json. They may not repeat what the program sets
+# itself (model, messages, system, max_tokens, tools, tool_choice, stream), and a key-looking
+# field name is refused here as everywhere else.
 
 [generation]
 # Answers. The model must support tool calling, because the answer loop works through tools.
@@ -141,6 +149,15 @@ model = "qwen3:8b"
 # model = "claude-haiku-5-5"
 max_tokens = 200
 
+[condense.request]
+# qwen3 thinks before it answers, and the thinking counts against max_tokens: with the
+# default, all 200 tokens went on thinking and the rewrite came back empty. Ollama's
+# OpenAI-compatible endpoint turns thinking off with reasoning_effort = "none" (checked live
+# against qwen3:8b: a 15-token answer in about 3 seconds). `think = false` in the body, which
+# works on Ollama's own API, has no effect on this endpoint. Leave this table out for a model
+# that does not think.
+reasoning_effort = "none"
+
 
 [judge]
 # The model that judges answers during evaluation. A weak judge makes the evaluation scores
@@ -152,6 +169,14 @@ model = "qwen3:8b"
 # Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above:
 # provider = "anthropic"
 # model = "claude-sonnet-5-5"
+# Room for the judge's one-sentence JSON answer (default 300). A model that thinks needs
+# more, because its thinking is counted too.
+max_tokens = 300
+
+[judge.request]
+# Thinking off, as for [condense.request] above: the judge's answer is one short JSON object,
+# and with thinking on the 300 tokens ran out before any of it was written.
+reasoning_effort = "none"
 
 
 # One [[documents]] table per file. `id` and `file` are required; the rest feeds the sources

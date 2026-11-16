@@ -1,15 +1,25 @@
 """Shared fixtures. No test may make a paid call: keys are removed and `.env` is never read."""
 
 import textwrap
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from src.config import CorpusConfig, load_corpus
+from src.config import (
+    CondenseSettings,
+    CorpusConfig,
+    GenerationSettings,
+    JudgeSettings,
+    load_corpus,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-_KEY_NAMES = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "COHERE_API_KEY", "QDRANT_API_KEY")
+_KEY_NAMES = (
+    "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "COHERE_API_KEY", "QDRANT_API_KEY",
+    "GEMINI_API_KEY", "GROQ_API_KEY",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -26,6 +36,19 @@ def no_real_keys(monkeypatch):
 def demo_config() -> CorpusConfig:
     """The shipped demo corpus, loaded from `corpora/demo/corpus.toml`."""
     return load_corpus(REPO_ROOT / "corpora" / "demo" / "corpus.toml")
+
+
+@pytest.fixture
+def claude_config(demo_config) -> CorpusConfig:
+    """The demo corpus with all three model roles on Claude (the production-style setting the
+    demo file shows in comments). The demo as shipped uses a local model and needs no key; tests
+    of Claude's key derivation and model names use this."""
+    return replace(
+        demo_config,
+        generation=GenerationSettings(model="claude-sonnet-5-5", temperature=0.2, max_tokens=4096),
+        condense=CondenseSettings(model="claude-haiku-5-5", max_tokens=200),
+        judge=JudgeSettings(model="claude-sonnet-5-5"),
+    )
 
 
 _TINY_TOML = """\

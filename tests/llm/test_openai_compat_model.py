@@ -1,5 +1,5 @@
 """The chat-completions connector: translation of the neutral messages both ways, reasoning
-text, malformed tool arguments, finish-reason quirks, the tool_choice fallback, errors and
+text, malformed tool arguments, finish-reason quirks, tools-off calls, request options, errors and
 the no-key mode. The SDK client is a fake; nothing touches the network."""
 
 import json
@@ -137,19 +137,22 @@ def test_an_empty_request_is_refused():
 # --- tools_enabled=False ----------------------------------------------------------------
 
 
-def test_tools_disabled_lists_the_tools_with_tool_choice_none():
+def test_tools_disabled_sends_no_tools_and_no_tool_choice_even_when_history_has_tool_calls():
+    # Ollama ignores tool_choice "none", so the call declares no tools at all. The earlier
+    # tool calls and results stay in the history.
+    history = [
+        Message(role="user", text="q"),
+        Message(role="assistant", tool_calls=(ToolCall("c1", "search", {"q": "a"}),)),
+        Message(role="tool", tool_call_id="c1", text="result"),
+        Message(role="user", text="answer now"),
+    ]
     llm, client = model(reply("final"))
-    complete(llm, tools=[TOOL], tools_enabled=False)
-    assert client.calls[0]["tool_choice"] == "none" and client.calls[0]["tools"]
-
-
-def test_a_server_that_rejects_tool_choice_gets_one_retry_without_tools():
-    llm, client = model(status_error(openai.BadRequestError, 400), reply("final"))
-    result = complete(llm, tools=[TOOL], tools_enabled=False)
+    result = complete(llm, history, tools=[TOOL], tools_enabled=False)
+    call = client.calls[0]
     assert result.text == "final"
-    assert len(client.calls) == 2
-    assert "tools" not in client.calls[1] and "tool_choice" not in client.calls[1]
-    assert client.calls[1]["messages"] == client.calls[0]["messages"]
+    assert "tools" not in call and "tool_choice" not in call
+    assert [m["role"] for m in call["messages"]] == ["user", "assistant", "tool", "user"]
+    assert call["messages"][1]["tool_calls"][0]["id"] == "c1"
 
 
 def test_a_bad_request_with_tools_enabled_is_not_retried():
@@ -293,6 +296,33 @@ def test_only_thinking_before_tool_calls_leaves_empty_text():
 # --- errors -----------------------------------------------------------------------------
 
 
+def test_a_404_names_the_model_and_a_local_server_gets_the_pull_hint():
+    llm, _ = model(status_error(openai.NotFoundError, 404))
+    with pytest.raises(ModelUnavailableError, match=r"'qwen3:8b'.*ollama pull qwen3:8b"):
+        complete(llm)
+
+
+def test_a_404_from_the_providers_own_address_asks_to_check_the_model_name():
+    llm, _ = model(status_error(openai.NotFoundError, 404), base_url=None, key_env="OPENAI_API_KEY")
+    with pytest.raises(ModelUnavailableError) as exc:
+        complete(llm)
+    assert "'qwen3:8b'" in str(exc.value) and "ollama" not in str(exc.value)
+    assert "model name in the setup file" in str(exc.value)
+
+
+def test_request_options_go_in_extra_body_as_given_and_none_means_no_extra_body():
+    client = FakeClient(reply("x"), reply("y"))
+    settings = ModelSettings(
+        model="qwen3:8b", provider="openai_compatible", base_url=URL, key_env="",
+        request={"reasoning_effort": "none", "think": False},
+    )
+    complete(OpenAICompatibleModel(settings, client=client))
+    assert client.calls[0]["extra_body"] == {"reasoning_effort": "none", "think": False}
+    plain, plain_client = model(reply("z"))
+    complete(plain)
+    assert "extra_body" not in plain_client.calls[0]
+
+
 def test_connection_refused_names_the_server_address():
     llm, _ = model(openai.APIConnectionError(request=REQUEST))
     with pytest.raises(ModelUnavailableError, match=r"http://localhost:11434/v1.*ollama serve"):
@@ -327,8 +357,8 @@ def test_rate_limit_server_errors_and_timeouts_are_transient(exc):
 
 
 def test_another_client_error_is_raised_as_it_is():
-    llm, _ = model(status_error(openai.NotFoundError, 404))
-    with pytest.raises(openai.NotFoundError):
+    llm, _ = model(status_error(openai.UnprocessableEntityError, 422))
+    with pytest.raises(openai.UnprocessableEntityError):
         complete(llm)
 
 

@@ -127,7 +127,7 @@ def test_two_runs_print_side_by_side_and_note_differing_settings(demo_config, en
     other_config = replace(demo_config, generation=replace(demo_config.generation, model="another-answer-model"))
     second = make_run(other_config, entries[:2], tmp_path / "b.jsonl")
     text = report.format_report([first, second])
-    assert "NOTE: these runs differ in answer model (A claude-sonnet-5-5, B another-answer-model)" in text
+    assert "NOTE: these runs differ in answer model (A qwen3:8b, B another-answer-model)" in text
     assert "judge model" not in text.split("NOTE:")[1].split("\n")[0]
     # the two runs ran different numbers of entries, and that is noted too
     assert "number of entries run (A 9, B 2)" in text
