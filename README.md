@@ -176,7 +176,7 @@ Keys go in a `.env` file (copy `.env.example`); never in `corpus.toml`, which re
 
 A command stops at once with a message naming any key it needs and cannot find. With the demo's Ollama setting, a server that is not running or a model that is not pulled stops `ask.py` and a full `run_eval.py run` with a one-line message. In an evaluation run this ends the whole run at the first such error; any other error on one question is recorded on that question and the run goes on. A `key_env` that is not an uppercase variable name (a pasted key, for one) is refused when the file loads, without printing the value.
 
-The saved output in `docs/demo-run/` comes from the search-only run, which needs no language model. It does not include an answer run or a full evaluation. (Both are exercised in the tests with a scripted stand-in for the model; see `tests/test_integration.py`.)
+The saved output in `docs/demo-run/` comes from two runs. The search-only files (`ingest.txt`, `search.txt`, `eval-retrieval-only.txt`) need no language model. `eval-free-full.txt` is a full evaluation with `qwen3:8b` through Ollama answering, rewriting and judging, with no keys: every entry ran without an error and every not-covered question was declined, but only 3 of 21 answerable questions were judged correct. Most misses came from the small model asking the document-list tool for `doc_id`, getting a refusal, and stopping instead of searching; that request is accepted since commit `5f9efef`, and the saved run predates it (its commit line says `82dd524`). A small local model shows that every piece runs, not frontier answer quality.
 
 ## Point it at your own documents
 

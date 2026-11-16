@@ -1,0 +1,108 @@
+$ python scripts/run_eval.py run --corpus corpora/demo/corpus.toml --out runs/demo-free-full.jsonl
+date: 2026-11-16 03:36 PST
+commit: 82dd524
+
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+single-rmf-core-functions: done 182.0s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+single-rmf-release-date: done 113.7s
+tool call failed: op=search error=Unknown document id 'nist-ai-risk-framework'. Known ids: ['nist-ai-100-1', 'nist-ai-600-1', 'nist-ai-rmf-faqs', 'nist-sp-1270', 'nist-ai-100-5', 'nist-ir-8312']. Find a document's id with the catalog tools and retry.
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+single-rmf-voluntary: done 332.4s
+single-rmf-risk-tolerance: done 206.5s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+single-genai-risk-count: done 153.8s
+single-genai-monocultures: done 66.9s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+single-bias-categories: done 90.5s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+single-xai-accuracy: done 118.6s
+single-plan-draft-comments: done 125.9s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+multi-genai-confabulation-characteristics: done 208.5s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+multi-profile-definition-compare: done 175.5s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+multi-explainability-tier-and-document: done 315.4s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+multi-bias-challenge-areas: done 149.0s
+multi-named-authors-xai-accuracy: done 278.9s
+list-published-2024: done 43.8s
+list-faq-documents: done 86.1s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+list-oldest-document: done 229.3s
+list-individual-authors: done 562.1s
+tool call failed: op=search error=Unknown document id 'nist-ai-rmf-core'. Known ids: ['nist-ai-100-1', 'nist-ai-600-1', 'nist-ai-rmf-faqs', 'nist-sp-1270', 'nist-ai-100-5', 'nist-ir-8312']. Find a document's id with the catalog tools and retry.
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+follow-core-cross-cutting: done 264.8s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+follow-knowledge-limits: done 146.3s
+follow-confabulation-cause: done 327.4s
+tool call failed: op=catalog_list_documents error=Unknown field(s): 'doc_id'. Valid fields: title, authors, year, source_type, url (doc_id is always included).
+notcovered-singapore-framework: done 299.5s
+notcovered-rmf-2-release: done 80.6s
+notcovered-rmf-funding: done 302.6s
+notcovered-california-law: done 88.0s
+run file: runs/demo-free-full.jsonl
+
+run: 20261116T113633Z  corpus demo  commit 82dd524  full run
+   25 entries (single_passage 9, multi_step 5, document_list 4, follow_up 3, not_covered 4)
+   answer qwen3:8b, judge qwen3:8b, embedding local/BAAI/bge-small-en-v1.5, rerank local/Xenova/ms-marco-MiniLM-L-6-v2, evaluation set 0719c7026bb0
+
+Overall (passed/entries the score applies to)
+  retrieved a source from an expected document            4/17
+  retrieved an expected passage                           3/17
+  cited the right passage                                 2/17
+  answered when answerable                                7/21
+  correct                                                 3/21
+  declined when not covered                               4/4
+  used an expected tool when one was expected             6/9
+  needed 2+ distinct successful tool calls and made them  3/5
+
+single_passage (9 entries)
+  retrieved a source from an expected document  1/9
+  retrieved an expected passage                 1/9
+  cited the right passage                       1/9
+  answered when answerable                      1/9
+  correct                                       0/9
+
+multi_step (5 entries)
+  retrieved a source from an expected document            2/5
+  retrieved an expected passage                           1/5
+  cited the right passage                                 0/5
+  answered when answerable                                1/5
+  correct                                                 0/5
+  used an expected tool when one was expected             3/5
+  needed 2+ distinct successful tool calls and made them  3/5
+
+document_list (4 entries)
+  answered when answerable                   3/4
+  correct                                    2/4
+  used a document-list lookup when expected  3/4
+
+follow_up (3 entries)
+  retrieved a source from an expected document  1/3
+  retrieved an expected passage                 1/3
+  cited the right passage                       1/3
+  answered when answerable                      2/3
+  correct                                       1/3
+
+not_covered (4 entries)
+  declined when not covered  4/4
+
+Counts
+  entries errored                                                      0/25
+    of which judge errors                                              0/25
+  entries skipped                                                      0/25
+  reached the round cap                                                0/25
+  no answer text from the model                                        1/25
+  refused by the model                                                 0/25
+  rerank degraded                                                      0/25
+  follow-ups rewritten                                                 3/3
+  tool calls per question (every call, repeats and failures included)  median 2, max 5 over 25 questions
+  reply labels (judged replies)                                        answered 7/24, declined 16/24, partial 1/24
+
