@@ -1,6 +1,8 @@
 # agentic-rag-scaffold
 
-A scaffold for agentic RAG: the model chooses its own search steps, cites its sources or declines to answer, with evaluation built in.
+A scaffold of design decisions for agentic RAG, learned building a production retrieval-and-answer system and packaged to work with any documents and any model. The model chooses its own search steps, cites its sources or declines to answer, and evaluation is built in.
+
+Two aims shape it. The model is chosen in the setup file, through one connector per model family. And every paid piece has a free option, so the demo runs with no keys at all and anyone can try it.
 
 <!-- CREDIT: owner decides how to describe where this design comes from -->
 
@@ -43,20 +45,64 @@ The running example is a real question from the demo set: **"What four functions
  eval_set.json -> run every question through the loop -> judge -> report (x/y)
 ```
 
-## Quick start with no paid key
+## Models
 
-This runs ingestion, search and the retrieval part of the evaluation with local models and a local Qdrant folder. Nothing here calls a paid service. The first run downloads two small open models (about 150 MB in all).
+Three jobs call a language model: the answer loop, the rewriter that turns a follow-up into a standalone query, and the judge in the evaluation. Each is set in `corpus.toml` with a `provider`, a `model`, and, when the server is not the provider's own, a `base_url` and `key_env` (the name of the environment variable holding the key; `""` means no key).
+
+- **One neutral message format.** The loop, the rewriter and the judge never see a provider's request shape. They speak four small types in `src/llm/types.py` (`ToolSpec`, `ToolCall`, `Message`, `ModelReply`).
+- **One small file per model family.** A connector translates those types into its provider's request and the reply back, and implements the one-method interface `ChatModel` in `src/llm/base.py`. `src/llm/registry.py` lists the connectors, one line each, and imports one only when a setup file uses it.
+- **Picked in the setup file.** Changing a role's model is a change to that role's table in `corpus.toml`; no code changes.
+- **Why no multi-model library.** The translation is where providers differ: how a tool call is written, how its result goes back, why a reply stopped, what must be sent back unchanged on the next request. A connector keeps that in one short file you can read, rather than inside a dependency.
+
+Two connectors ship:
+
+| `provider` | File | Covers |
+|---|---|---|
+| `anthropic` | `src/llm/anthropic_model.py` | Claude. Default key variable `ANTHROPIC_API_KEY`. |
+| `openai_compatible` | `src/llm/openai_compat_model.py` | Any service that accepts the OpenAI chat format: OpenAI itself (no `base_url`), Gemini's OpenAI-compatible endpoint, Groq, Together, and local models through Ollama (`http://localhost:11434/v1`). Default key variable `OPENAI_API_KEY`; `key_env = ""` for a server that needs none. |
+
+The demo's comments in `corpora/demo/corpus.toml` give the `base_url` and `key_env` to use for OpenAI, Gemini and Groq.
+
+**To add a third connector:** write a class in a new file in `src/llm/` that takes the role's `ModelSettings` (`src/config.py`) and implements `ChatModel.complete`, translating `Message` and `ToolSpec` to the provider's request and the reply to a `ModelReply`; add one line to `PROVIDERS` in `src/llm/registry.py` (the setup-file loader takes its list of allowed providers from there); write its tests with a stand-in for the provider's SDK, as `tests/llm/test_anthropic_model.py` does for Claude; then name it as `provider` in a role's table.
+
+## Free and paid
+
+Every component has a free option that runs on your machine, and a paid option for production.
+
+| Component | Free option | Paid option |
+|---|---|---|
+| Embeddings | Local fastembed model `BAAI/bge-small-en-v1.5` (`embedding.provider = "local"`) | OpenAI `text-embedding-3-large` (`"openai"`, needs `OPENAI_API_KEY`) |
+| Rerank | Local cross-encoder `Xenova/ms-marco-MiniLM-L-6-v2` (`rerank.provider = "local"`), or `"none"` to skip | Cohere `rerank-v3.5` (`"cohere"`, needs `COHERE_API_KEY`) |
+| Vector store | Qdrant as a folder on disk (`[qdrant] path`), no server | A Qdrant server (`[qdrant] url`; a hosted one may need `QDRANT_API_KEY`) |
+| Answer model | `qwen3:8b` through Ollama (`provider = "openai_compatible"`, `key_env = ""`) | Claude (`anthropic`), OpenAI, Gemini or Groq |
+| Question rewriter | `qwen3:8b` through Ollama | The same services; a small, cheap model is enough (the demo's comment names `claude-haiku-5-5`) |
+| Judge | `qwen3:8b` through Ollama | The same services; a stronger model gives scores worth more |
+
+The demo's `corpus.toml` uses the free option in every row, with the paid setting written as a comment beside it.
+
+## Quick start, fully free
+
+This runs everything on your machine with no key and no paid service: ingestion, search, the answer loop and the evaluation. Embeddings, rerank and the Qdrant index are local; the answer model, question rewriter and judge are `qwen3:8b` served by Ollama. The first run downloads two small open models (about 150 MB in all) for embeddings and rerank, and Ollama's pull downloads the language model (several GB).
+
+Install Ollama from https://ollama.com, then make sure its server is running (the desktop app starts it; otherwise run `ollama serve`):
 
 ```bash
+ollama pull qwen3:8b
+
 uv venv --python 3.12 .venv
 uv pip install -r requirements-dev.txt --python .venv/bin/python
 
 .venv/bin/python scripts/ingest.py --corpus corpora/demo/corpus.toml --rebuild
 .venv/bin/python scripts/search.py --corpus corpora/demo/corpus.toml "What four functions make up the AI RMF Core?"
-.venv/bin/python scripts/run_eval.py run --corpus corpora/demo/corpus.toml --retrieval-only
+.venv/bin/python scripts/ask.py "What four functions make up the AI RMF Core?"
+.venv/bin/python scripts/run_eval.py run --corpus corpora/demo/corpus.toml
 ```
 
-Real output, trimmed. The full files are in `docs/demo-run/`; each starts with its exact command (the evaluation's includes `--out runs/demo-retrieval.jsonl`), the date and the git commit.
+`ingest.py` and `search.py` never call a language model, so they work without Ollama. `ask.py` and a full `run_eval.py run` need the Ollama server running with `qwen3:8b` pulled, and stop with a one-line message if it is not reachable.
+
+**What this run shows.** A small local model answers and judges worse than a frontier model: it may pick weaker search steps, miss a citation or mislabel a decline, and its judge scores are weaker evidence. The free demo proves that every piece runs end to end. It does not show the best answer quality the design can give; for that, switch a role to a larger model (see Models above).
+
+Saved output of the search-only run, trimmed. The full files are in `docs/demo-run/`; each starts with its exact command (the evaluation's includes `--out runs/demo-retrieval.jsonl`), the date and the git commit.
 
 Ingestion (`docs/demo-run/ingest.txt`; about five minutes on a laptop CPU, models already downloaded). Running it again without `--rebuild` prints the same counts and the same total, because passage ids are fixed and the same passages overwrite the same points:
 
@@ -81,7 +127,7 @@ Search (`docs/demo-run/search.txt`), the first three of ten results for "What fo
    Risk management should be continuous, timely, and performed throughout the AI system lifecycle dimensions. AI RMF Core functions should be carried out in a way that reflects diverse and multidisciplin
 ```
 
-Retrieval-only evaluation (`docs/demo-run/eval-retrieval-only.txt`). It asks each of the 17 answerable questions that have expected documents or passages as a search (no model, no judge) and checks the ten reranked passages. The 8 document-list and not-covered questions have nothing to retrieve and are skipped; follow-ups are searched with their raw wording because the rewrite needs a model:
+Retrieval-only evaluation (`.venv/bin/python scripts/run_eval.py run --corpus corpora/demo/corpus.toml --retrieval-only`; `docs/demo-run/eval-retrieval-only.txt`). It asks each of the 17 answerable questions that have expected documents or passages as a search (no model, no judge) and checks the ten reranked passages. The 8 document-list and not-covered questions have nothing to retrieve and are skipped; follow-ups are searched with their raw wording because the rewrite needs a model:
 
 ```text
 Overall (passed/entries the score applies to)
@@ -116,28 +162,30 @@ The four passage misses are real misses and were not tuned away. In each, the ex
 .venv/bin/python scripts/run_eval.py report runs/<file>.jsonl [runs/<other>.jsonl] [--per-question]
 ```
 
-Keys go in a `.env` file (copy `.env.example`); never in `corpus.toml`, which refuses a key-looking field.
+Keys go in a `.env` file (copy `.env.example`); never in `corpus.toml`, which refuses a key-looking field. Which keys you need depends on the provider each role uses:
 
 | Key | Needed when |
 |---|---|
-| `ANTHROPIC_API_KEY` | always, to answer, to rewrite follow-ups and to run the evaluation judge |
-| `OPENAI_API_KEY` | only with `embedding.provider = "openai"` |
-| `COHERE_API_KEY` | only with `rerank.provider = "cohere"` |
+| none | The demo as shipped: local embeddings, local rerank, local Qdrant folder, and `qwen3:8b` through Ollama with `key_env = ""` |
+| `ANTHROPIC_API_KEY` | a model role has `provider = "anthropic"` |
+| `OPENAI_API_KEY` | a model role has `provider = "openai_compatible"` and no `key_env` (OpenAI itself), or `embedding.provider = "openai"` |
+| another variable, named by `key_env` | a model role points at another service, for example Gemini or Groq |
+| `COHERE_API_KEY` | `rerank.provider = "cohere"` |
 | `QDRANT_API_KEY` | only for a hosted Qdrant that needs one |
 
-Without `ANTHROPIC_API_KEY`, `ask.py` and a full `run_eval.py run` stop at once with a message naming it.
+A command stops at once with a message naming any key it needs and cannot find. With the demo's Ollama setting, a server that is not running or a model that is not pulled stops `ask.py` and a full `run_eval.py run` with a one-line message.
 
-The answer loop and the full evaluation have not been run in this repo's demo output, because they need a paid key; the numbers shown are from the no-key retrieval run only. (Both are exercised in the tests with a scripted stand-in for the model; see `tests/test_integration.py`.)
+The saved output in `docs/demo-run/` comes from the search-only run, which needs no language model. It does not include an answer run or a full evaluation. (Both are exercised in the tests with a scripted stand-in for the model; see `tests/test_integration.py`.)
 
 ## Point it at your own documents
 
 1. Copy `corpora/demo/` to `corpora/<name>/`. Delete the demo's files in `documents/`, `SOURCES.md` and `eval_set.json`, and put your own files in `documents/`.
 2. Edit `corpora/<name>/corpus.toml`, block by block:
-   - top level: `name` (also the collection name), `description` (one line the prompt uses to say what the sources are), `assistant_name`, `documents_dir`, `search_top_k` (candidates per search leg before fusion), `eval_set`, `eval_judge_model`.
+   - top level: `name` (also the collection name), `description` (one line the prompt uses to say what the sources are), `assistant_name`, `documents_dir`, `search_top_k` (candidates per search leg before fusion), `eval_set`.
    - `[qdrant]`: exactly one of `path` (a local folder, no Docker) or `url` (a server); optional `collection`, `timeout_s`, `timeout_retries`.
    - `[embedding]`: `provider` (`local` or `openai`), `model`, `dims` (must equal the model's output size; changing it later needs `ingest.py --rebuild`), optional `batch_size`, and `max_tokens`: optional for `openai` (default 8191, the model's limit, counted in the same tokens the splitter counts), **required for `local`**, because a local model cuts its input at its own limit in its own tokens and the splitter counts a different kind. Choose it with a margin; the demo's comment shows the measurement.
    - `[rerank]`: `provider` (`local`, `cohere` or `none`), `model`, `top_n` (passages kept; these become the numbered sources).
-   - `[generation]`: `model`, `temperature`, `max_tokens`. `[condense]`: the cheap model that rewrites follow-ups. Per-model request options live in `src/llm/models.json`.
+   - `[generation]`, `[condense]`, `[judge]`: each names a `provider` (`anthropic` or `openai_compatible`), a `model` and, optionally, `base_url` and `key_env` (see Models). `[generation]` also takes `temperature` and `max_tokens`; `[condense]` is the small model that rewrites follow-ups and takes `max_tokens`. A missing `[judge]` table means the judge is the answering model. Per-model request options for Claude live in `src/llm/models.json`.
    - one `[[documents]]` table per file: `id` (lowercase letters, digits, hyphens; unique), `file`, and optional `title`, `authors`, `year`, `url`, `source_type`, `license`. These feed the document-list lookups and the source headers shown with every passage; the only search filters are `document_ids` and `section`, which use no document field.
    - Every relative path is relative to the `corpus.toml` file. A misspelled setting is an error.
 3. Run `scripts/ingest.py --corpus corpora/<name>/corpus.toml`.
@@ -152,7 +200,7 @@ The answer loop and the full evaluation have not been run in this repo's demo ou
 - `gold_answer`: a reference answer the judge compares the reply to.
 - `expect_tools`: tool names, any one of which must appear, successful, in the trace; `min_tool_calls`: a minimum number of distinct successful calls (the same tool with the same arguments counts once; a failed call does not count).
 
-Every entry is checked when the file is loaded (required fields, types, known `kind`, `class` and tool names, unique ids), so a typo stops a run with a message naming the entry and the field before any paid call.
+Every entry is checked when the file is loaded (required fields, types, known `kind`, `class` and tool names, unique ids), so a typo stops a run with a message naming the entry and the field before any model call.
 
 The five kinds:
 
@@ -221,9 +269,9 @@ Each entry gives the choice, what goes wrong in this code without it, and where 
 - Where: `src/ingest/parse.py` (`PageSpan`, `_span`), `src/ingest/chunk.py` (`chunk_document`), `src/answer/prompt.py` (`page_label`), `src/answer/state.py` (`passage_view`), `src/answer/tools.py` (`_with_page_note`).
 
 **11. The round cap ends with one last call, tools off; an answer is never blank.**
-- Choice: if round eight still asks for tools, those calls are not run. One more call is made with `tool_choice` set to none and a notice that the answer may be incomplete; the turn's status is `round_cap` and `round_cap_reached` is true. Whenever the final reply has no text (an empty `end_turn`, `max_tokens` reached before any text, a refusal, a reply that was only a sources list), the answer is a fixed sentence naming the stop reason and the status is `no_answer` (`refused` for a refusal); a refusal that did carry text keeps the text and the status `refused`. The status and the boolean `round_cap_reached` reach the service result, the `ask.py` status line, the evaluation record and the report; the report's "reached the round cap" count uses the boolean, because the status of a capped turn can be `no_answer`.
+- Choice: if round eight still asks for tools, those calls are not run. One more call is made with tools switched off (`tools_enabled=False`) and a notice that the answer may be incomplete; the turn's status is `round_cap` and `round_cap_reached` is true. Whenever the final reply has no text (an empty reply that ended normally, the token limit reached before any text, a refusal, a reply that was only a sources list), the answer is a fixed sentence naming the stop reason and the status is `no_answer` (`refused` for a refusal); a refusal that did carry text keeps the text and the status `refused`. The status and the boolean `round_cap_reached` reach the service result, the `ask.py` status line, the evaluation record and the report; the report's "reached the round cap" count uses the boolean, because the status of a capped turn can be `no_answer`.
 - Without it: the last reply would usually be tool calls with no text, so the user would get a blank answer reported as `ok`, and everything already read would be thrown away; or half a process would be run.
-- Where: `src/answer/loop.py` (`MAX_TOOL_ROUNDS`, `ROUND_CAP_NOTICE`, `NO_ANSWER_TEXT`, `REFUSED_TEXT`, `_with_cap_notice`, `run_conversation_stream`), `scripts/ask.py`, `src/evaluation/report.py`.
+- Where: `src/answer/loop.py` (`MAX_TOOL_ROUNDS`, `ROUND_CAP_NOTICE`, `NO_ANSWER_TEXT`, `REFUSED_TEXT`, `run_conversation_stream`), `scripts/ask.py`, `src/evaluation/report.py`.
 
 **12. Document-list lookups answer count and list questions that passage search cannot.**
 - Choice: five exact lookups over the `[[documents]]` list (count, list, distinct values, one record, describe). Every result starts with a one-sentence `summary` that states its number and its domain ("2 of 6 documents"); `list_documents` always reports the full match count apart from how many it returned; a filter slot the code does not know is an error, not ignored; a zero count is a normal result.
@@ -241,10 +289,15 @@ Each entry gives the choice, what goes wrong in this code without it, and where 
 - Where: `src/evaluation/report.py` (`_frac`, `summarize`, `format_report`), `src/evaluation/runner.py` (`load_eval_set`, `score_entry`, `distinct_successful_calls`, `KINDS`, `run`), `src/evaluation/judge.py` (`judge_terminal`, `judge_correctness`), `corpora/demo/eval_set.json`.
 <!-- MEASURED RESULT: owner decides whether to cite the production figure here -->
 
-**15. One place builds the model client.**
-- Choice: `get_client()` is the only code that builds the Anthropic client, and a lint rule (ruff `TID251`) bans building it anywhere else. Per-model request options (for example a model that rejects `temperature`) are data in `models.json`.
+**15. Each connector builds its client in one place.**
+- Choice: `get_client()` in `src/llm/anthropic_model.py` is the only code that builds the Anthropic client, and a lint rule (ruff `TID251`) bans building it anywhere else; `src/llm/openai_compat_model.py` builds its own client in its own `get_client()`. Per-model request options for Claude (for example a model that rejects `temperature`) are data in `models.json`.
 - Without it: timeouts, retries and key handling would be set in several files, and a test would have to replace the client in each.
-- Where: `src/llm/claude_client.py` (`get_client`), `pyproject.toml` (`[tool.ruff.lint.flake8-tidy-imports.banned-api]`), `src/llm/model_params.py` (`request_kwargs`), `src/llm/models.json`.
+- Where: `src/llm/anthropic_model.py` (`get_client`), `src/llm/openai_compat_model.py` (`get_client`), `pyproject.toml` (`[tool.ruff.lint.flake8-tidy-imports.banned-api]`), `src/llm/model_params.py` (`request_kwargs`), `src/llm/models.json`.
+
+**16. The loop speaks one neutral message format; a connector per model family translates.**
+- Choice: the answer loop, the rewriter and the judge build `Message` and `ToolSpec` values and read `ModelReply`; they call `ChatModel.complete`. What only one provider needs sent back unchanged (Claude's thinking blocks, for one) rides in `Message.provider_state`, which the loop never opens. The setup file's `provider` picks the connector through `get_model`.
+- Without it: provider wire formats (tool-call shapes, stop reasons, history rules) would run through the loop, and trying another model would mean editing the loop.
+- Where: `src/llm/types.py` (`ToolSpec`, `ToolCall`, `Message`, `ModelReply`), `src/llm/base.py` (`ChatModel`), `src/llm/registry.py` (`PROVIDERS`, `get_model`), `src/answer/loop.py` (`run_conversation_stream`), `src/answer/condense.py`, `src/evaluation/judge.py`.
 
 ## What is deliberately not here
 
@@ -254,7 +307,8 @@ A web server or user interface, sign-in and user roles, redaction of internal do
 
 - PDFs are parsed with `pypdf`, page by page, not with a dedicated scholarly-PDF parser.
 - Qdrant can be a plain folder on disk (local mode) as well as a server.
-- A no-key option exists: `embedding.provider = "local"` and `rerank.provider = "local"` run small open models on your machine.
+- A free option exists for every paid piece: `embedding.provider = "local"` and `rerank.provider = "local"` run small open models on your machine, and the answer model, rewriter and judge can be a local model through Ollama.
+- The model is a setup-file choice, one connector per model family; the original system called one provider.
 - The document list comes from the `[[documents]]` blocks of the setup file, not a separate registry database.
 - Evaluation runs in-process (it calls the answer function directly) and judge calls are synchronous; it does not call a deployed website.
 - After the "search first" notice (a reply that cites `[n]` although no tool ran this turn is sent back once), the model is asked to search, not forced to; the second reply is accepted whatever it does.
@@ -272,38 +326,36 @@ A web server or user interface, sign-in and user roles, redaction of internal do
 - **Editing a document needs `--rebuild`.** Ingesting again overwrites passages with the same ids, but if an edited document now has fewer passages, the old extra ones stay in the collection.
 - **The answer loop is not token-streamed.** The loop yields each tool step as it finishes, then the whole answer at once.
 - **A heading must match exactly.** `read_section` and the `section` filter match a heading ignoring case and spacing, nothing looser; a near miss returns the real headings instead of guessing.
-- **Retrieval misses exist.** On the demo set the no-key run finds the expected passage in 13 of 17 questions (see above). The answer loop and judge have not been run here.
+- **Retrieval misses exist.** On the demo set the search-only run finds the expected passage in 13 of 17 questions (see above). The answer loop and judge have not been run on the demo in this repo's saved output.
 
 ## Reading order
 
-Totals (counted with `wc -l`): `src/` 29 Python files, 4,460 lines; `scripts/` 4 files, 312 lines; `tests/` 35 files, 5,450 lines.
-
-1. `corpora/demo/corpus.toml` (185 lines): the whole setup of a document set, with a comment on every setting. Read the comments first; they are the manual.
-2. `src/config.py` (396): turns the file into frozen dataclasses. Look for how every error names the file and the field, how unknown settings are refused, how keys are kept out of the file, and how `max_tokens` is required for a local embedding model.
-   `src/matching.py` (23): the two tiny rules (what counts as "argument not given", how a heading is compared) that the tools, the document list and the section readers share.
-3. `src/ingest/parse.py` (349): one file into sections of paragraphs, each with its page. Look for the outline-based headings, the running-header stripping and where a PDF paragraph is joined across a page break.
-4. `src/ingest/chunk.py` (76): paragraph to passage and the passage ids. Look for how page keys are written only when the source has pages.
-5. `src/embeddings.py` (176): dense and BM25 vectors. Look for `query_embed` versus `embed` and the dimension check.
-6. `src/store.py` (147): the Qdrant client, the collection layout (named `dense` and `bm25` vectors) and the uuid5 point ids.
-7. `src/ingest/pipeline.py` (83): parse and check everything first, then embed and write; look for the `finally` that closes the local client.
-8. `src/retrieval/search.py` (75): one `query_points` call with two prefetch legs and RRF fusion. Then `src/retrieval/rerank.py` (90): look for the degraded fallback and `rerank_degraded`. Then `src/retrieval/__init__.py` (22), `src/retrieval/qdrant_retry.py` (53) and `src/retrieval/navigate.py` (87, reading by structure through `scroll`).
-9. `src/catalog.py` (459): the document-list lookups. Look for `summary` leading every result, `n` against `n_domain`, and errors that tell the model how to fix the call.
-10. `src/answer/prompt.py` (168): the system prompt (each grounding rule), `page_label` and the Sources Used list.
-11. `src/answer/state.py` (125): the citation registry, the passage as the model sees it and the per-turn memoised search.
-12. `src/answer/tools.py` (607): the nine tool schemas, argument handling, the two error planes and found-nothing results. The longest file; read `execute_tool_call` first, then the handlers.
-13. `src/answer/condense.py` (101): follow-up rewriting and its checks.
-14. `src/answer/loop.py` (238): the round loop, the search-first notice and the round cap. The heart of the repo.
-15. `src/answer/service.py` (75): one turn as a function call, and the shared Qdrant client (`default_qdrant_client`).
-16. `src/llm/claude_client.py` (32), `src/llm/model_params.py` (67), `src/llm/models.json`: the single client builder and per-model request options.
-17. `src/evaluation/runner.py` (515): the eval set loader, scoring per entry, the run file. Then `judge.py` (188, the two judge prompts and their strict parsing) and `report.py` (296, every score as `passed/total`).
-18. `scripts/ingest.py` (33), `search.py` (73), `ask.py` (105), `run_eval.py` (101): thin command-line wrappers.
+1. `corpora/demo/corpus.toml`: the whole setup of a document set, with a comment on every setting. Read the comments first; they are the manual.
+2. `src/config.py`: turns the file into frozen dataclasses. Look for how every error names the file and the field, how unknown settings are refused, how keys are kept out of the file, and how `max_tokens` is required for a local embedding model.
+   `src/matching.py`: the two tiny rules (what counts as "argument not given", how a heading is compared) that the tools, the document list and the section readers share.
+3. `src/ingest/parse.py`: one file into sections of paragraphs, each with its page. Look for the outline-based headings, the running-header stripping and where a PDF paragraph is joined across a page break.
+4. `src/ingest/chunk.py`: paragraph to passage and the passage ids. Look for how page keys are written only when the source has pages.
+5. `src/embeddings.py`: dense and BM25 vectors. Look for `query_embed` versus `embed` and the dimension check.
+6. `src/store.py`: the Qdrant client, the collection layout (named `dense` and `bm25` vectors) and the uuid5 point ids.
+7. `src/ingest/pipeline.py`: parse and check everything first, then embed and write; look for the `finally` that closes the local client.
+8. `src/retrieval/search.py`: one `query_points` call with two prefetch legs and RRF fusion. Then `src/retrieval/rerank.py`: look for the degraded fallback and `rerank_degraded`. Then `src/retrieval/__init__.py`, `src/retrieval/qdrant_retry.py` and `src/retrieval/navigate.py`.
+9. `src/catalog.py`: the document-list lookups. Look for `summary` leading every result, `n` against `n_domain`, and errors that tell the model how to fix the call.
+10. `src/answer/prompt.py`: the system prompt (each grounding rule), `page_label` and the Sources Used list.
+11. `src/answer/state.py`: the citation registry, the passage as the model sees it and the per-turn memoised search.
+12. `src/answer/tools.py`: the nine tool schemas, argument handling, the two error planes and found-nothing results. The longest file; read `execute_tool_call` first, then the handlers.
+13. `src/answer/condense.py`: follow-up rewriting and its checks.
+14. `src/answer/loop.py`: the round loop, the search-first notice and the round cap. The heart of the repo.
+15. `src/answer/service.py`: one turn as a function call, and the shared Qdrant client (`default_qdrant_client`).
+16. `src/llm/types.py`, `src/llm/base.py`, `src/llm/registry.py`: the neutral message format, the `ChatModel` interface and the provider list. Then `src/llm/anthropic_model.py` and `src/llm/openai_compat_model.py`, the two connectors (look at how each translates tool calls and stop reasons), and `src/llm/model_params.py` with `src/llm/models.json` (Claude's per-model request options).
+17. `src/evaluation/runner.py`: the eval set loader, scoring per entry, the run file. Then `judge.py` and `report.py`.
+18. `scripts/ingest.py`, `search.py`, `ask.py`, `run_eval.py`: thin command-line wrappers.
 19. Tests worth reading: `tests/test_integration.py` (the real modules together, no hosted service), `tests/answer/test_loop.py` (the loop's rules one by one), `tests/answer/answer_fakes.py` (the scripted model stand-in), `tests/ingest/test_ingest_parse.py` (what the parser does to a PDF), `tests/evaluation/test_eval_scoring.py` (how each score is decided).
 
 ## Repository layout
 
 ```text
 corpora/demo/          corpus.toml, six documents, SOURCES.md, eval_set.json (the local index goes in .index/, not in git)
-docs/demo-run/         real output of the no-key run, shown above
+docs/demo-run/         real output of the search-only run, shown above
 scripts/               ingest.py, search.py, ask.py, run_eval.py
 src/config.py          setup-file loader
 src/matching.py        two small rules shared by the tools and the document list (not_given, normalize_heading)
@@ -313,7 +365,7 @@ src/ingest/            parse.py, chunk.py, pipeline.py
 src/retrieval/         search.py, rerank.py, qdrant_retry.py, navigate.py
 src/catalog.py         document-list lookups
 src/answer/            prompt.py, state.py, tools.py, loop.py, service.py, condense.py
-src/llm/               claude_client.py, model_params.py, models.json
+src/llm/               types.py, base.py, registry.py, anthropic_model.py, openai_compat_model.py, model_params.py, models.json
 src/evaluation/        runner.py, judge.py, report.py
 tests/                 unit tests per folder, plus test_integration.py
 runs/                  evaluation run files (kept out of git)
@@ -328,7 +380,7 @@ gitleaks detect --source . --no-banner     # whole git history
 gitleaks dir --no-banner .                 # working tree
 ```
 
-Tests use no keys and call no hosted service: `tests/conftest.py` removes the key variables, and every model, embedding and rerank call is a stand-in. One file is downloaded: tiktoken fetches its `cl100k_base` encoding the first time text is split on a machine and caches it (the chunker loads it on first use, never at import). Only the tests that chunk text need it, `tests/ingest/test_ingest_chunk.py`, `tests/ingest/test_ingest_pipeline.py` and `tests/test_integration.py`; the rest of the suite runs with no network at all. The file is not vendored.
+Tests use no keys and call no hosted service and no Ollama: `tests/conftest.py` removes the key variables, and every model, embedding and rerank call is a stand-in. One file is downloaded: tiktoken fetches its `cl100k_base` encoding the first time text is split on a machine and caches it (the chunker loads it on first use, never at import). Only the tests that chunk text need it, `tests/ingest/test_ingest_chunk.py`, `tests/ingest/test_ingest_pipeline.py` and `tests/test_integration.py`; the rest of the suite runs with no network at all. The file is not vendored.
 
 ## Demo documents and licence
 
