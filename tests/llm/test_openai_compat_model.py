@@ -310,6 +310,26 @@ def test_a_404_from_the_providers_own_address_asks_to_check_the_model_name():
     assert "model name in the setup file" in str(exc.value)
 
 
+@pytest.mark.parametrize("address", ["http://localhost:11434", "http://localhost:11434/api", "http://host:8000/"])
+def test_a_404_from_an_address_without_a_version_path_also_suggests_checking_the_address(address):
+    llm, _ = model(status_error(openai.NotFoundError, 404), base_url=address)
+    with pytest.raises(ModelUnavailableError) as exc:
+        complete(llm)
+    assert "\n" not in str(exc.value)
+    assert "Check the address" in str(exc.value) and "http://localhost:11434/v1" in str(exc.value)
+    assert "ollama pull qwen3:8b" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "address", ["http://localhost:11434/v1", "http://localhost:11434/v1/", "https://generativelanguage.googleapis.com/v1beta/openai/", "https://api.groq.com/openai/v1"]
+)
+def test_a_404_from_an_address_with_a_version_path_keeps_to_the_model_hint(address):
+    llm, _ = model(status_error(openai.NotFoundError, 404), base_url=address)
+    with pytest.raises(ModelUnavailableError) as exc:
+        complete(llm)
+    assert "Check the address" not in str(exc.value) and "ollama pull" in str(exc.value)
+
+
 def test_request_options_go_in_extra_body_as_given_and_none_means_no_extra_body():
     client = FakeClient(reply("x"), reply("y"))
     settings = ModelSettings(

@@ -174,6 +174,14 @@ def _reply_in(response) -> ModelReply:
     )
 
 
+def _has_version_path(base_url: str) -> bool:
+    """True when the address ends in a version path (`/v1`, `/v1beta/openai/`, `/openai/`),
+    the form chat-completions servers use; a 404 from one without it often means the address
+    is wrong, not the model."""
+    path = base_url.split("?")[0].rstrip("/")
+    return bool(re.search(r"/(?:v\d+\w*|openai)$", path))
+
+
 class OpenAICompatibleModel:
     """`ChatModel` for one model behind a chat-completions server."""
 
@@ -247,11 +255,15 @@ class OpenAICompatibleModel:
         except openai.RateLimitError as exc:
             raise TransientModelError(f"{self._where()} is rate limiting: {exc}") from exc
         except openai.NotFoundError as exc:
-            hint = (
-                f" Pull it first with `ollama pull {self._model}` if the server is Ollama."
-                if self._base_url
-                else " Check the model name in the setup file."
-            )
+            if not self._base_url:
+                hint = " Check the model name in the setup file."
+            elif _has_version_path(self._base_url):
+                hint = f" Pull it first with `ollama pull {self._model}` if the server is Ollama."
+            else:
+                hint = (
+                    " Check the address too (Ollama's is http://localhost:11434/v1), or pull the model"
+                    f" with `ollama pull {self._model}` if the server is Ollama."
+                )
             raise ModelUnavailableError(
                 f"{self._where()} has no model named {self._model!r} (404).{hint}"
             ) from exc

@@ -118,7 +118,9 @@ top_n = 10
 # the request body as extra fields; for provider = "anthropic" they are extra arguments to the
 # messages call and win over src/llm/models.json. They may not repeat what the program sets
 # itself (model, messages, system, max_tokens, tools, tool_choice, stream), and a key-looking
-# field name is refused here as everywhere else.
+# field name is refused here as everywhere else. Request options are specific to a provider:
+# when you switch a role to provider = "anthropic", delete or comment out its [<role>.request]
+# table (the demo's reasoning_effort is an Ollama option; Claude rejects it and the run stops).
 
 [generation]
 # Answers. The model must support tool calling, because the answer loop works through tools.
@@ -144,7 +146,8 @@ provider = "openai_compatible"
 base_url = "http://localhost:11434/v1"
 key_env = ""
 model = "qwen3:8b"
-# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above:
+# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above
+# (and delete or comment out [condense.request] below: its options are for the local model):
 # provider = "anthropic"
 # model = "claude-haiku-5-5"
 max_tokens = 200
@@ -166,7 +169,8 @@ provider = "openai_compatible"
 base_url = "http://localhost:11434/v1"
 key_env = ""
 model = "qwen3:8b"
-# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above:
+# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above
+# (and delete or comment out [judge.request] below: its options are for the local model):
 # provider = "anthropic"
 # model = "claude-sonnet-5-5"
 # Room for the judge's one-sentence JSON answer (default 300). A model that thinks needs

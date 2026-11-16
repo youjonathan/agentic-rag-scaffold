@@ -11,6 +11,7 @@ be counted and changed in one file.
 
 import functools
 import json
+import re
 from typing import TYPE_CHECKING, Any
 
 import anthropic
@@ -37,6 +38,9 @@ _STOP = {
 # What the SDK accepts when a proxy needs no key (`key_env = ""`); it refuses to build a client
 # with none.
 _NO_KEY_PLACEHOLDER = "no-key-needed"
+
+# The SDK's TypeError for an argument `messages.create` has no parameter for.
+_UNEXPECTED_ARGUMENT = re.compile(r"unexpected keyword argument '([^']+)'")
 
 
 @functools.cache
@@ -187,8 +191,30 @@ class AnthropicModel:
         client = self._client or get_client(self._key_env, self._base_url)
         try:
             response = client.messages.create(**request)
+        except TypeError as exc:
+            # An option from `[<role>.request]` that the SDK does not accept (options are
+            # provider-specific: one written for another provider's server, say). Stop with one
+            # clear line instead of failing the same way on every call.
+            found = _UNEXPECTED_ARGUMENT.search(str(exc))
+            if found and found.group(1) in self._request:
+                raise ModelUnavailableError(
+                    f"the Claude connector does not accept the request option {found.group(1)!r} "
+                    "from the [<role>.request] table in the setup file. Request options are "
+                    "specific to a provider: delete or edit that table."
+                ) from exc
+            raise
         except (anthropic.RateLimitError, anthropic.APIConnectionError) as exc:
             raise TransientModelError(f"Claude is not answering right now: {exc}") from exc
+        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+            where = env_name_for_message(self._key_env) if self._key_env else "the setup file"
+            raise ModelUnavailableError(
+                f"Claude refused the key in {where}: check it is valid and may use the model "
+                f"{self._model!r}."
+            ) from exc
+        except anthropic.NotFoundError as exc:
+            raise ModelUnavailableError(
+                f"Claude has no model named {self._model!r} (404). Check the model name in the setup file."
+            ) from exc
         except anthropic.APIStatusError as exc:
             # 5xx includes 529, Anthropic's "overloaded" status; a 4xx is our mistake and is
             # raised as it is.

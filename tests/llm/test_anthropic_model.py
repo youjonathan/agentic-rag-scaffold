@@ -308,6 +308,41 @@ def test_transient_failures_become_transient_model_errors():
             complete(llm)
 
 
+def _status_error(cls, code):
+    return cls("boom", response=httpx.Response(code, request=REQUEST), body=None)
+
+
+@pytest.mark.parametrize("cls,code", [(anthropic.AuthenticationError, 401), (anthropic.PermissionDeniedError, 403)])
+def test_a_refused_key_stops_with_one_line_naming_the_key_variable(cls, code):
+    llm, _ = model(_status_error(cls, code), key_env="MY_CLAUDE_KEY")
+    with pytest.raises(ModelUnavailableError, match=r"MY_CLAUDE_KEY") as exc:
+        complete(llm)
+    assert "\n" not in str(exc.value)
+
+
+def test_an_unknown_model_stops_with_one_line_naming_the_model():
+    llm, _ = model(_status_error(anthropic.NotFoundError, 404), name="claude-nope")
+    with pytest.raises(ModelUnavailableError, match=r"'claude-nope'.*\(404\)") as exc:
+        complete(llm)
+    assert "\n" not in str(exc.value)
+
+
+def test_a_request_option_the_sdk_does_not_accept_is_a_configuration_error():
+    error = TypeError("Messages.create() got an unexpected keyword argument 'reasoning_effort'")
+    client = FakeClient(error)
+    settings = ModelSettings(model="claude-sonnet-5-5", key_env=None, request={"reasoning_effort": "none"})
+    with pytest.raises(ModelUnavailableError) as exc:
+        complete(AnthropicModel(settings, client=client))
+    text = str(exc.value)
+    assert "'reasoning_effort'" in text and "[<role>.request]" in text and "\n" not in text
+
+
+def test_a_type_error_that_is_not_from_a_request_option_is_raised_as_it_is():
+    llm, _ = model(TypeError("Messages.create() got an unexpected keyword argument 'temperature'"))
+    with pytest.raises(TypeError):
+        complete(llm)
+
+
 def test_a_client_error_is_raised_as_it_is():
     bad = anthropic.BadRequestError("bad", response=httpx.Response(400, request=REQUEST), body=None)
     llm, _ = model(bad)

@@ -37,12 +37,21 @@ LLM_PROVIDERS = tuple(PROVIDERS)  # the model providers `src/llm/registry.py` ha
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # Field names that look like they hold a credential. (`key_env` does not: it ends in "env", and
 # its value is the NAME of an environment variable, never a key.)
-_SECRET_NAME = re.compile(r"(?:^|_)(?:key|token|secret|password)$")
+# The name is first put in one spelling (`apiKey`, `api-key`, `API_KEY` all become `api_key`; see
+# `_looks_like_a_credential`), then matched: a name ending in key, token, secret or password, or
+# a bare `apikey`, `authorization` or `bearer`.
+_SECRET_NAME = re.compile(r"(?:^|_)(?:key|apikey|token|secret|password|passwd|authorization|bearer)$")
+_CAMEL_JOIN = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 # What `key_env` may hold: an environment-variable name in the usual uppercase style. This
 # refuses a pasted key (`sk-...`, `gsk_...` with its lowercase prefix, `AIza...`).
 _ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
 # Request options the connectors set themselves; a `[<role>.request]` table may not repeat them.
-_RESERVED_REQUEST_OPTIONS = ("model", "messages", "system", "max_tokens", "tools", "tool_choice", "stream")
+# Headers and transport settings are not request options either: the key and the address come
+# from `key_env` and `base_url`, and the connector owns the timeout.
+_RESERVED_REQUEST_OPTIONS = (
+    "model", "messages", "system", "max_tokens", "tools", "tool_choice", "stream",
+    "extra_headers", "extra_query", "extra_body", "timeout", "api_key", "base_url",
+)
 
 
 class ConfigError(ValueError):
@@ -218,10 +227,16 @@ class _Table:
             self.fail(unknown[0], "is not a known setting")
 
 
+def _looks_like_a_credential(name: str) -> bool:
+    """True for a field name that suggests a credential, in any spelling: `api_key`,
+    `api-key`, `apiKey`, `APIKEY`, `x-api-key`, `Authorization`, `bearer`, `token` ..."""
+    return bool(_SECRET_NAME.search(_CAMEL_JOIN.sub("_", name).replace("-", "_").lower()))
+
+
 def _reject_secret_fields(data: dict[str, Any], source: Path, prefix: str = "") -> None:
     """Keys come from the environment only; a credential-looking field is an error."""
     for key, value in data.items():
-        if _SECRET_NAME.search(key.lower()):
+        if _looks_like_a_credential(key):
             raise ConfigError(
                 f"{source}: field '{prefix}{key}' looks like a credential. Keys never go in "
                 "the setup file; put them in .env (see .env.example) and leave them out here."

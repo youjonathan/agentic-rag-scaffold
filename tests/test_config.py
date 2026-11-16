@@ -533,6 +533,39 @@ def test_key_looking_fields_are_refused_inside_a_request_table_too(tmp_corpus, f
     assert "gsk_FAKE" not in str(exc.value)
 
 
+@pytest.mark.parametrize(
+    "field", ["api-key", "apiKey", "apikey", "API_KEY", "x-api-key", "Authorization", "authorization", "bearer", "accessToken", "client-secret", "Password"]
+)
+def test_every_spelling_of_a_key_name_is_refused_inside_a_request_table(tmp_corpus, field):
+    toml = tmp_corpus.toml.replace(
+        'model = "test-condense-model"', 'model = "test-condense-model"\n[condense.request]\n' + f'"{field}" = "gsk_FAKE"'
+    )
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=toml)
+    assert_names(exc, f"condense.request.{field}", ".env")
+    assert "gsk_FAKE" not in str(exc.value)
+
+
+@pytest.mark.parametrize("nested", ['{ "x-api-key" = "gsk_FAKE" }', '{ Authorization = "Bearer gsk_FAKE" }', '{ a = { apiKey = "gsk_FAKE" } }'])
+def test_key_names_hidden_in_nested_request_tables_are_refused(tmp_corpus, nested):
+    toml = tmp_corpus.toml.replace(
+        'model = "test-condense-model"', 'model = "test-condense-model"\n[condense.request]\nextra_headers = ' + nested
+    )
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=toml)
+    assert_names(exc, "condense.request.extra_headers", ".env")
+    assert "gsk_FAKE" not in str(exc.value)
+
+
+@pytest.mark.parametrize("option", ["extra_headers", "extra_query", "extra_body", "timeout", "api_key", "base_url"])
+def test_request_may_not_carry_headers_or_transport_settings(tmp_corpus, option):
+    toml = tmp_corpus.toml.replace('model = "test-condense-model"', 'model = "test-condense-model"\n[condense.request]\n' + f'{option} = "x"')
+    with pytest.raises(ConfigError) as exc:
+        tmp_corpus(toml=toml)
+    assert_names(exc, f"condense.request.{option}")
+    assert '"x"' not in str(exc.value)
+
+
 def test_judge_max_tokens_defaults_to_300_and_can_be_set(tmp_corpus):
     assert tmp_corpus().judge.max_tokens == 300
     config = tmp_corpus(toml=tmp_corpus.toml + '\n[judge]\nmodel = "j"\nmax_tokens = 900\n')
