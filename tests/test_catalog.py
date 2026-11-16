@@ -289,6 +289,20 @@ def test_unknown_field_is_rejected_and_lists_valid_ones(catalog):
         list_documents(catalog, fields=[3])
 
 
+def test_doc_id_in_fields_is_accepted_and_dropped(catalog):
+    result = list_documents(catalog, {"year": 2019}, fields=["doc_id", "title"])
+    assert result["documents"] == [{"doc_id": "a-alpha", "title": "Alpha Guide"}]
+    assert list_documents(catalog, {"year": 2019}, fields="doc_id")["documents"] == [{"doc_id": "a-alpha"}]
+
+
+def test_doc_id_with_an_unknown_field_still_fails_naming_only_the_unknown(catalog):
+    with pytest.raises(CatalogError) as caught:
+        list_documents(catalog, fields=["doc_id", "doi"])
+    message = str(caught.value)
+    assert "'doi'" in message
+    assert "'doc_id'" not in message
+
+
 def test_limit_truncates_but_n_is_the_full_count(catalog):
     result = list_documents(catalog, {"source_type": "paper"}, limit=2)
     assert result["n"] == 3

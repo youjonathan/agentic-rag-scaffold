@@ -244,7 +244,7 @@ Each entry gives the choice, what goes wrong in this code without it, and where 
 - Where: `src/answer/tools.py` (`TOOLS`, the `search` schema), `src/answer/state.py` (`TurnState.query`, `TurnState.run_search`).
 
 **6. Arguments are forgiving; unknown arguments are rejected before the tool runs.**
-- Choice: a single string where a list is expected is read as a one-item list; an empty list, object or blank string means "not given"; filters sent as JSON text are parsed. An argument name the tool's schema does not declare is refused before anything runs, with a message telling the model the valid names. The allowed names are taken from each tool's own schema, not from a second list.
+- Choice: a single string where a list is expected is read as a one-item list; an empty list, object or blank string means "not given"; filters sent as JSON text are parsed; a requested field that is always included (`doc_id` in `fields`) is accepted and dropped. An argument name the tool's schema does not declare is refused before anything runs, with a message telling the model the valid names. The allowed names are taken from each tool's own schema, not from a second list.
 - Without it: a harmless formatting slip would cost a round, and a dropped, unrecognised argument would run a wider question than the one asked while the step still showed success.
 - Where: `src/answer/tools.py` (`_str_list`, `_filters`, `unknown_args`, `ALLOWED_ARGS`, `execute_tool_call`), `src/matching.py` (`not_given`, one rule shared with `src/catalog.py`'s `_normalize_filters`).
 <!-- MEASURED RESULT: owner decides whether to cite the production figure here -->

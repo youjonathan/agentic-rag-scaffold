@@ -237,13 +237,15 @@ def count(catalog: Catalog, filters: dict | None = None) -> dict:
 
 
 def _field_names(fields: object) -> tuple[str, ...]:
-    """The record fields to show. A single string is a one-item list; empty means all."""
+    """The record fields to show. A single string is a one-item list; empty means all; `doc_id`
+    is accepted and dropped."""
     if not_given(fields):
         return FIELDS
     names = [fields] if isinstance(fields, str) else fields
     if not isinstance(names, list | tuple) or not all(isinstance(name, str) for name in names):
         raise CatalogError(f"fields must be a list of field names (got {fields!r}).")
-    names = [name.strip() for name in names]
+    # `doc_id` is always included, so asking for it is harmless: accepted and dropped.
+    names = [name for name in (name.strip() for name in names) if name != "doc_id"]
     unknown = [name for name in names if name not in FIELDS]
     if unknown:
         raise CatalogError(
