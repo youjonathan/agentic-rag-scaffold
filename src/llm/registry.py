@@ -24,7 +24,9 @@ class Provider:
 
 PROVIDERS: dict[str, Provider] = {
     "anthropic": Provider("ANTHROPIC_API_KEY", "src.llm.anthropic_model", "AnthropicModel"),
-    # "openai_compatible": Provider("OPENAI_API_KEY", "src.llm.openai_model", "OpenAICompatibleModel"),
+    "openai_compatible": Provider(
+        "OPENAI_API_KEY", "src.llm.openai_compat_model", "OpenAICompatibleModel"
+    ),
 }
 
 

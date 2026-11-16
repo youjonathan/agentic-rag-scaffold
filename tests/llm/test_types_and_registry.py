@@ -4,6 +4,7 @@ import pytest
 
 from src.config import LLM_PROVIDERS, ModelSettings
 from src.llm.anthropic_model import AnthropicModel
+from src.llm.openai_compat_model import OpenAICompatibleModel
 from src.llm.registry import PROVIDERS, get_model
 from src.llm.types import Message
 
@@ -38,6 +39,11 @@ def test_registry_builds_the_claude_connector_for_anthropic():
     assert isinstance(llm, AnthropicModel)
 
 
+def test_registry_builds_the_chat_completions_connector_for_openai_compatible():
+    settings = ModelSettings(model="qwen3:8b", provider="openai_compatible", base_url="http://x/v1")
+    assert isinstance(get_model(settings), OpenAICompatibleModel)
+
+
 def test_an_unknown_provider_error_names_the_allowed_ones():
     with pytest.raises(ValueError, match=r"unknown model provider 'carrier-pigeon'.*allowed: anthropic"):
         get_model(ModelSettings(model="m", provider="carrier-pigeon"))
@@ -46,3 +52,4 @@ def test_an_unknown_provider_error_names_the_allowed_ones():
 def test_the_providers_the_setup_file_accepts_are_the_registrys():
     assert tuple(PROVIDERS) == LLM_PROVIDERS
     assert PROVIDERS["anthropic"].default_key_env == "ANTHROPIC_API_KEY"
+    assert PROVIDERS["openai_compatible"].default_key_env == "OPENAI_API_KEY"
