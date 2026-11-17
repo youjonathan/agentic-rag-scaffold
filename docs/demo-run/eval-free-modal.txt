@@ -1,0 +1,92 @@
+$ python scripts/run_eval.py run --corpus corpora/demo/corpus.modal.toml --out runs/demo-modal-full.jsonl
+date: 2026-11-17 05:45 PST
+commit: eb9e26b
+
+single-rmf-core-functions: done 395.8s
+single-rmf-release-date: done 20.8s
+single-rmf-voluntary: done 55.3s
+tool call failed: op=search error=Unknown document id 'NIST-IR-8231'. Known ids: ['nist-ai-100-1', 'nist-ai-600-1', 'nist-ai-rmf-faqs', 'nist-sp-1270', 'nist-ai-100-5', 'nist-ir-8312']. Find a document's id with the catalog tools and retry.
+single-rmf-risk-tolerance: done 37.0s
+single-genai-risk-count: done 26.0s
+single-genai-monocultures: done 35.0s
+single-bias-categories: done 43.6s
+tool call failed: op=catalog_get_record error=No document with the id 'NISTIR-8312' is in this document list. Valid ids: nist-ai-100-1, nist-ai-100-5, nist-ai-600-1, nist-ai-rmf-faqs, nist-ir-8312, nist-sp-1270.
+single-xai-accuracy: done 59.1s
+single-plan-draft-comments: done 16.7s
+multi-genai-confabulation-characteristics: done 26.1s
+multi-profile-definition-compare: done 58.2s
+multi-explainability-tier-and-document: done 48.6s
+multi-bias-challenge-areas: done 67.3s
+multi-named-authors-xai-accuracy: done 101.8s
+list-published-2024: done 12.7s
+list-faq-documents: done 31.8s
+list-oldest-document: done 37.8s
+list-individual-authors: done 185.9s
+tool call failed: op=search error=Unknown document id 'demo'. Known ids: ['nist-ai-100-1', 'nist-ai-600-1', 'nist-ai-rmf-faqs', 'nist-sp-1270', 'nist-ai-100-5', 'nist-ir-8312']. Find a document's id with the catalog tools and retry.
+follow-core-cross-cutting: done 30.8s
+follow-knowledge-limits: done 38.6s
+tool call failed: op=search error=Unknown document id 'Generative AI Profile'. Known ids: ['nist-ai-100-1', 'nist-ai-600-1', 'nist-ai-rmf-faqs', 'nist-sp-1270', 'nist-ai-100-5', 'nist-ir-8312']. Find a document's id with the catalog tools and retry.
+follow-confabulation-cause: done 39.4s
+notcovered-singapore-framework: done 23.7s
+notcovered-rmf-2-release: done 17.6s
+notcovered-rmf-funding: done 41.3s
+notcovered-california-law: done 20.7s
+run file: runs/demo-modal-full.jsonl
+
+run: 20261117T134530Z  corpus demo  commit eb9e26b  full run
+   25 entries (single_passage 9, multi_step 5, document_list 4, follow_up 3, not_covered 4)
+   answer Qwen/Qwen3-8B, judge Qwen/Qwen3-8B, embedding local/BAAI/bge-small-en-v1.5, rerank local/Xenova/ms-marco-MiniLM-L-6-v2, evaluation set 0719c7026bb0
+
+Overall (passed/entries the score applies to)
+  retrieved a source from an expected document            4/17
+  retrieved an expected passage                           3/17
+  cited the right passage                                 3/17
+  answered when answerable                                10/21
+  correct                                                 7/21
+  declined when not covered                               4/4
+  used an expected tool when one was expected             7/9
+  needed 2+ distinct successful tool calls and made them  3/5
+
+single_passage (9 entries)
+  retrieved a source from an expected document  1/9
+  retrieved an expected passage                 1/9
+  cited the right passage                       1/9
+  answered when answerable                      3/9
+  correct                                       2/9
+
+multi_step (5 entries)
+  retrieved a source from an expected document            3/5
+  retrieved an expected passage                           2/5
+  cited the right passage                                 2/5
+  answered when answerable                                3/5
+  correct                                                 3/5
+  used an expected tool when one was expected             3/5
+  needed 2+ distinct successful tool calls and made them  3/5
+
+document_list (4 entries)
+  answered when answerable                   4/4
+  correct                                    2/4
+  used a document-list lookup when expected  4/4
+
+follow_up (3 entries)
+  retrieved a source from an expected document  0/3
+  retrieved an expected passage                 0/3
+  cited the right passage                       0/3
+  answered when answerable                      0/3
+  correct                                       0/3
+
+not_covered (4 entries)
+  declined when not covered  4/4
+
+Counts
+  entries errored                                                      0/25
+    of which judge errors                                              0/25
+  entries skipped                                                      0/25
+  reached the round cap                                                0/25
+  no answer text from the model                                        0/25
+  refused by the model                                                 0/25
+  rerank degraded                                                      0/25
+  follow-ups rewritten                                                 3/3
+  tool calls per question (every call, repeats and failures included)  median 1, max 4 over 25 questions
+  reply labels (judged replies)                                        answered 10/25, declined 14/25, partial 1/25
+
