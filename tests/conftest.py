@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _KEY_NAMES = (
     "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "COHERE_API_KEY", "QDRANT_API_KEY",
-    "GEMINI_API_KEY", "GROQ_API_KEY",
+    "GEMINI_API_KEY", "GROQ_API_KEY", "MODAL_LLM_API_KEY",
 )
 
 

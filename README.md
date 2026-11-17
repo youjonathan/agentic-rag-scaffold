@@ -79,7 +79,16 @@ Every component has a free option that runs on your machine, and a paid option f
 | Question rewriter | `qwen3:8b` through Ollama | The same services; a small, cheap model is enough (the demo's comment names `claude-haiku-5-5`) |
 | Judge | `qwen3:8b` through Ollama | The same services; a stronger model gives scores worth more |
 
-The demo's `corpus.toml` uses the free option in every row, with the paid setting written as a comment beside it.
+The demo's `corpus.toml` uses the free option in every row, with the paid setting written as a comment beside it. A machine without the memory for `qwen3:8b` can use `corpus.modal.toml` instead, which serves the same model family on a rented GPU (see below).
+
+### Run the free model on a cloud GPU (Modal)
+
+`qwen3:8b` needs more memory than a small laptop has. `deploy/modal_vllm.py` serves the same model family (`Qwen/Qwen3-8B`) with vLLM on one rented GPU on [Modal](https://modal.com), behind an OpenAI-compatible address, and `corpora/demo/corpus.modal.toml` is the demo setup pointed at it. The existing `openai_compatible` connector talks to it as to any other server; nothing in `src/` changes.
+
+- **Cost.** An L4 is about $0.80 an hour, an A10 a little more and an L40S about $1.95; the file asks for them in that order and takes the first Modal has free, billed per second only while the container runs. It starts on the first request (a cold start of a few minutes) and stops after 5 idle minutes; at most one container runs. Modal's free monthly credit covers casual use.
+- **Deploy.** Put a random key in `.env` as `MODAL_LLM_API_KEY`, store the same value as the Modal Secret `modal-llm-api-key` (`modal secret create modal-llm-api-key MODAL_LLM_API_KEY=...`), run `modal setup` once, then `modal deploy deploy/modal_vllm.py`. The endpoint is a public URL; vLLM refuses any request without the key. Put the printed URL, plus `/v1`, in the three `base_url` lines of `corpus.modal.toml`.
+- **Use.** `.venv/bin/python scripts/ask.py --corpus corpora/demo/corpus.modal.toml "What four functions make up the AI RMF Core?"`. The embeddings, rerank and index stay local and are shared with the demo's index.
+- **Stop.** `modal app stop agentic-rag-qwen3`.
 
 ## Quick start, fully free
 

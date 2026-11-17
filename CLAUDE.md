@@ -24,6 +24,13 @@ A document set is described by one `corpora/<name>/corpus.toml`, read by `src/co
 
 Steps 2 and 3, and `run_eval.py run --retrieval-only`, call no language model and work without Ollama. Output of the search-only run is saved in `docs/demo-run/`. `ask.py` and a full `run_eval.py run` stop with a one-line message naming a missing or refused key, an unreachable server, a wrong server address or a model that is not pulled or does not exist (both connectors) (in an evaluation run the first such error ends the whole run; other per-question errors are recorded and the run goes on).
 
+## Run the free model on a cloud GPU (Modal)
+
+- `deploy/modal_vllm.py` serves `Qwen/Qwen3-8B` with vLLM (pinned in the file) on one Modal GPU behind an OpenAI-compatible address; `corpora/demo/corpus.modal.toml` is the demo setup pointed at it (same documents, local embeddings and rerank, same index path; the document list is duplicated, so edit both files together). The GPU list is L4 (about $0.80 an hour), then A10, then L40S (about $1.95), whichever Modal has free (L4 and A10 often have none); cost accrues only while a container exists; it scales to zero after 5 idle minutes and never runs more than one container.
+- Deploy: `modal deploy deploy/modal_vllm.py`. Stop: `modal app stop agentic-rag-qwen3`. `modal` is in `requirements-dev.txt` only.
+- The endpoint is public; vLLM requires `MODAL_LLM_API_KEY`, kept in `.env` and in the Modal Secret `modal-llm-api-key`. `corpus.modal.toml` holds the endpoint URL (it contains the Modal workspace name).
+- vLLM flags: `--enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3`. Thinking is switched off per request with `[<role>.request] chat_template_kwargs = { enable_thinking = false }`.
+
 ## Checks
 
 - Tests: `.venv/bin/python -m pytest -q`

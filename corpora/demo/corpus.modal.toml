@@ -1,0 +1,247 @@
+# corpus.modal.toml: the demo setup with its three language-model roles on a cloud GPU.
+#
+# Identical to corpus.toml (same documents, same local embeddings and rerank, same index
+# path, so the local index built for the demo is reused) except [generation], [condense] and
+# [judge], which point at the vLLM server that deploy/modal_vllm.py runs on Modal. The
+# [[documents]] list is a copy of corpus.toml's because a setup file cannot include another:
+# edit both files together. The comments of corpus.toml explain every setting.
+#
+# base_url is the deployed address plus /v1. It contains the Modal workspace name; the address
+# alone grants nothing, because vLLM requires the key in MODAL_LLM_API_KEY (.env).
+# The first request after an idle spell waits a few minutes while the GPU container starts.
+
+name = "demo"
+
+# One line the answer prompt uses to say what the sources are, so the model can describe
+# them accurately ("... answers questions about <description>").
+description = "a set of NIST publications and pages on AI risk management"
+
+# What the assistant calls itself in answers.
+assistant_name = "the demo assistant"
+
+# Where the files named under [[documents]] live.
+documents_dir = "documents"
+
+# Candidates fetched by EACH search leg (dense and BM25) before they are fused and reranked.
+# Large on purpose: recall problems (a relevant passage never reaching the reranker) were
+# the failure the production system hit, not ranking among the candidates it did have.
+search_top_k = 50
+
+# Evaluation questions for this set. The file is written separately and may not exist yet;
+# loading this setup file only resolves the path.
+eval_set = "eval_set.json"
+
+
+[qdrant]
+# Exactly one of `path` and `url`.
+#
+# Local mode (no Docker, no server): the index is a folder on disk. Kept beside this file in
+# a hidden folder that .gitignore covers, so the index travels with the corpus but never
+# enters git.
+path = ".index/qdrant"
+# Server mode, for the production-style setup (start Qdrant separately):
+# url = "http://localhost:6333"
+#
+# Collection name; defaults to `name` above when left out.
+# collection = "demo"
+# Seconds a call may wait, and how many times a timed-out call is retried (server mode only
+# retries; a server idle for a while can be slow to answer its first searches).
+# timeout_s = 30
+# timeout_retries = 1
+
+
+[embedding]
+# Dense embeddings. "local" runs a fastembed model on this machine: no key, no cost, and a
+# first-run download of about 70 MB. `dims` must match the model's output size, and it is
+# recorded in the collection: changing it later means re-ingesting with --rebuild.
+provider = "local"
+model = "BAAI/bge-small-en-v1.5"
+dims = 384
+# Production-style setting (needs OPENAI_API_KEY); swap these three lines in together:
+# provider = "openai"
+# model = "text-embedding-3-large"
+# dims = 3072
+# Passages sent per embedding request.
+# batch_size = 100
+# A passage longer than this many tokens is split before embedding. The splitter counts
+# tiktoken cl100k_base tokens (exactly OpenAI's unit: with provider = "openai" the default,
+# 8191, is the model's limit and can be left out).
+# A local model counts in its own tokens and silently cuts its input at its own limit, so a
+# local setup MUST set this (the file refuses to load without it). How 350 was chosen for
+# bge-small-en-v1.5, which accepts 512 of its own tokens: its WordPiece tokenizer produced up
+# to 1.40 times the cl100k_base token count on the demo's paragraphs of 100 or more tokens (1.05
+# on average), so a piece of 350 cl100k tokens is at most about 490 model tokens. Splitting the
+# demo at 350 and counting every piece with the model's tokenizer gave a longest piece of 417
+# tokens, 95 under the limit. At 512 (the model's own number) the longest piece was 592 and 16
+# passages would have lost their ends. Ingestion also checks every text against the model's
+# real limit and stops with an error instead of cutting.
+max_tokens = 350
+
+
+[rerank]
+# Second-stage ranking of the fused candidates, down to `top_n` passages.
+# "local" is a fastembed cross-encoder (no key, about 80 MB on first run); "cohere" needs
+# COHERE_API_KEY; "none" skips reranking and keeps the first `top_n` fused candidates.
+provider = "local"
+model = "Xenova/ms-marco-MiniLM-L-6-v2"
+# Production-style setting (needs COHERE_API_KEY):
+# provider = "cohere"
+# model = "rerank-v3.5"
+# Passages kept after reranking; these become the numbered sources in an answer.
+top_n = 10
+
+
+# The three model roles below (answers, question rewriter, judge) each name a provider, a
+# model and, for a server other than the provider's own, a base_url. The demo points all
+# three at a free local model served by Ollama: no key and no cost. Install Ollama
+# (https://ollama.com), run `ollama pull qwen3:8b`, and leave the Ollama server running.
+# A small local model answers and judges worse than a frontier model: this setting shows
+# that every piece runs, not the best answers the design can give.
+#
+# provider = "openai_compatible" speaks the OpenAI chat format, which most services accept.
+# `base_url` picks the server; leave it out for OpenAI itself. `key_env` is the NAME of the
+# environment variable that holds the key (the key itself lives in .env); "" means no key.
+# Other services, each with the matching key_env (provider docs checked 2026-11-16):
+#   OpenAI:  no base_url; key_env = "OPENAI_API_KEY" (the default, so it can be left out)
+#   Gemini:  base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+#            key_env = "GEMINI_API_KEY"
+#   Groq:    base_url = "https://api.groq.com/openai/v1"
+#            key_env = "GROQ_API_KEY"
+# Claude uses its own connector, provider = "anthropic" (see the production-style blocks).
+# A different model for any role is a change to that role's table alone.
+#
+# Each role table may also have a [<role>.request] sub-table (for example [condense.request]):
+# extra request options sent to the provider exactly as written, on top of what the program
+# sends. What they mean is up to the provider. For provider = "openai_compatible" they go in
+# the request body as extra fields; for provider = "anthropic" they are extra arguments to the
+# messages call and win over src/llm/models.json. They may not repeat what the program sets
+# itself (model, messages, system, max_tokens, tools, tool_choice, stream), and a key-looking
+# field name is refused here as everywhere else. Request options are specific to a provider:
+# when you switch a role to provider = "anthropic", delete or comment out its [<role>.request]
+# table (the demo's reasoning_effort is an Ollama option; Claude rejects it and the run stops).
+
+[generation]
+# Answers. The model must support tool calling, because the answer loop works through tools.
+provider = "openai_compatible"
+base_url = "https://youjonathan--agentic-rag-qwen3-serve.us-east.modal.run/v1"
+key_env = "MODAL_LLM_API_KEY"
+model = "Qwen/Qwen3-8B"
+# Production-style setting (needs ANTHROPIC_API_KEY); use these two lines in place of the
+# four above (base_url and key_env stay out; the key comes from ANTHROPIC_API_KEY):
+# provider = "anthropic"
+# model = "claude-sonnet-5-5"
+# Sent with each answer request. A Claude model whose entry in src/llm/models.json omits
+# `temperature` (both Claude models named in this file do) is sent none, so with Claude this
+# value changes nothing; a model not listed there at all receives it.
+temperature = 0.2
+# 4096, not 2000: a lower cap cut long multi-document answers off mid-sentence in the production system this design comes from.
+max_tokens = 4096
+
+
+[condense]
+# The small model that rewrites a follow-up question into one standalone search query.
+provider = "openai_compatible"
+base_url = "https://youjonathan--agentic-rag-qwen3-serve.us-east.modal.run/v1"
+key_env = "MODAL_LLM_API_KEY"
+model = "Qwen/Qwen3-8B"
+# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above
+# (and delete or comment out [condense.request] below: its options are for the local model):
+# provider = "anthropic"
+# model = "claude-haiku-5-5"
+max_tokens = 200
+
+[condense.request]
+# Thinking off, the vLLM way: the chat template takes enable_thinking.
+chat_template_kwargs = { enable_thinking = false }
+
+
+[judge]
+# The model that judges answers during evaluation. A weak judge makes the evaluation scores
+# weak evidence; the production-style setting is a stronger model than the local one.
+provider = "openai_compatible"
+base_url = "https://youjonathan--agentic-rag-qwen3-serve.us-east.modal.run/v1"
+key_env = "MODAL_LLM_API_KEY"
+model = "Qwen/Qwen3-8B"
+# Production-style setting (needs ANTHROPIC_API_KEY); two lines in place of the four above
+# (and delete or comment out [judge.request] below: its options are for the local model):
+# provider = "anthropic"
+# model = "claude-sonnet-5-5"
+# Room for the judge's one-sentence JSON answer (default 300). A model that thinks needs
+# more, because its thinking is counted too.
+max_tokens = 300
+
+[judge.request]
+# Thinking off, the vLLM way: the chat template takes enable_thinking.
+chat_template_kwargs = { enable_thinking = false }
+
+
+# One [[documents]] table per file. `id` and `file` are required; the rest feeds the sources
+# list, the source headers shown to the model and the document-list lookups.
+#   id           lowercase letters, digits and hyphens; unique; part of every passage id
+#   file         path inside documents_dir; .pdf (read page by page), .md or .txt
+#   title        shown in the sources list
+#   authors      list of strings (may be empty)
+#   year         a number or a string
+#   url          where the source is published
+#   source_type  a label of your choosing; shown in the source headers and the document-list lookups
+#   license      the licence or copyright statement, kept for the record (SOURCES.md has details)
+
+[[documents]]
+id = "nist-ai-100-1"
+file = "nist-ai-100-1.pdf"
+title = "Artificial Intelligence Risk Management Framework (AI RMF 1.0)"
+authors = ["National Institute of Standards and Technology"]
+year = 2023
+url = "https://doi.org/10.6028/NIST.AI.100-1"
+source_type = "framework"
+license = "US government work, not subject to copyright in the United States (17 U.S.C. 105)"
+
+[[documents]]
+id = "nist-ai-600-1"
+file = "nist-ai-600-1.pdf"
+title = "Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile"
+authors = ["National Institute of Standards and Technology"]
+year = 2024
+url = "https://doi.org/10.6028/NIST.AI.600-1"
+source_type = "profile"
+license = "US government work, not subject to copyright in the United States (17 U.S.C. 105)"
+
+# A Markdown file: no pages, so its passages carry no page numbers and answers never give one.
+[[documents]]
+id = "nist-ai-rmf-faqs"
+file = "nist-ai-rmf-faqs.md"
+title = "AI Risk Management Framework FAQs"
+authors = ["National Institute of Standards and Technology"]
+url = "https://www.nist.gov/itl/ai-risk-management-framework/ai-risk-management-framework-faqs"
+source_type = "faq"
+license = "NIST web page, public information that may be distributed or copied"
+
+[[documents]]
+id = "nist-sp-1270"
+file = "nist-sp-1270.pdf"
+title = "Towards a Standard for Identifying and Managing Bias in Artificial Intelligence"
+authors = ["Reva Schwartz", "Apostol Vassilev", "Kristen Greene", "Lori Perine", "Andrew Burt", "Patrick Hall"]
+year = 2022
+url = "https://doi.org/10.6028/NIST.SP.1270"
+source_type = "report"
+license = "US government work, not subject to copyright in the United States (17 U.S.C. 105)"
+
+[[documents]]
+id = "nist-ai-100-5"
+file = "nist-ai-100-5.pdf"
+title = "A Plan for Global Engagement on AI Standards"
+authors = ["National Institute of Standards and Technology"]
+year = 2024
+url = "https://doi.org/10.6028/NIST.AI.100-5"
+source_type = "plan"
+license = "US government work, not subject to copyright in the United States (17 U.S.C. 105)"
+
+[[documents]]
+id = "nist-ir-8312"
+file = "nist-ir-8312.pdf"
+title = "Four Principles of Explainable Artificial Intelligence"
+authors = ["P. Jonathon Phillips", "Carina A. Hahn", "Peter C. Fontana", "Amy N. Yates", "Kristen Greene", "David A. Broniatowski", "Mark A. Przybocki"]
+year = 2021
+url = "https://doi.org/10.6028/NIST.IR.8312"
+source_type = "report"
+license = "US government work, not subject to copyright in the United States (17 U.S.C. 105)"

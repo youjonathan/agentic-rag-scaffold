@@ -59,6 +59,18 @@ def test_demo_defaults_and_resolved_paths(demo_config):
     assert demo_config.generation.request == {}
 
 
+def test_modal_toml_loads_and_shares_the_demo_index(demo_config):
+    cfg = load_corpus(DEFAULT_CORPUS_PATH.with_name("corpus.modal.toml"))
+    assert [d.id for d in cfg.documents] == [d.id for d in demo_config.documents]
+    assert cfg.qdrant.path == demo_config.qdrant.path and cfg.qdrant.collection == demo_config.qdrant.collection
+    for role in (cfg.generation, cfg.condense, cfg.judge):
+        assert role.provider == "openai_compatible"
+        assert role.key_env == "MODAL_LLM_API_KEY"
+        assert role.base_url.endswith("/v1")
+    assert cfg.condense.request == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert cfg.judge.request == cfg.condense.request
+
+
 def test_missing_eval_set_file_does_not_fail(demo_config):
     assert demo_config.eval_set == demo_config.root / "eval_set.json"
 
