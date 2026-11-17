@@ -6,8 +6,9 @@
 # [[documents]] list is a copy of corpus.toml's because a setup file cannot include another:
 # edit both files together. The comments of corpus.toml explain every setting.
 #
-# base_url is the deployed address plus /v1. It contains the Modal workspace name; the address
-# alone grants nothing, because vLLM requires the key in MODAL_LLM_API_KEY (.env).
+# base_url is the deployed address plus /v1. It contains the Modal workspace name. Every path
+# answers 401 without the key in MODAL_LLM_API_KEY (.env), but any request, even a refused
+# one, can wake a stopped GPU container (a cold start's cost; one container at most).
 # The first request after an idle spell waits a few minutes while the GPU container starts.
 
 name = "demo"
