@@ -18,7 +18,7 @@ The design comes from my own work and experience building RAG systems.
 
 ## Quickstart (free, no keys)
 
-Embeddings, rerank and the Qdrant index run on your machine. The answer model, question rewriter and judge are `qwen3:8b` served by Ollama. The first run downloads two small open models (about 150 MB) and Ollama's pull downloads the language model (several GB).
+Embeddings, rerank and the Qdrant index run on your machine. The answer model, question rewriter and judge are `qwen3:8b` served by Ollama.
 
 Make sure the Ollama server is running (the desktop app starts it; otherwise `ollama serve`), then:
 
@@ -38,7 +38,7 @@ uv pip install -r requirements-dev.txt --python .venv/bin/python
 
 ## How it works
 
-The running example is a question from the demo set: **"What four functions make up the AI RMF Core?"** The demo documents are six public NIST publications on AI risk management.
+The running example is a question from the demo set: **"What four functions make up the AI RMF Core?"** The demo documents are five NIST publications and one NIST web page on AI risk management.
 
 1. **Ingest.** `scripts/ingest.py` reads each file (PDF page by page, Markdown by its headings) and makes one passage per paragraph. A passage remembers its document, section and, for a PDF, its page. The answer to the example sits in one paragraph of the AI RMF 1.0 PDF.
 2. **Index twice.** Each passage gets a dense vector (its meaning, as numbers) and a BM25 vector (its exact words, weighted so rare words count more). Both go into one Qdrant collection.
@@ -90,7 +90,7 @@ One `corpora/<name>/corpus.toml` describes a document set; nothing about a docum
 
 Other keys: `OPENAI_API_KEY` for `embedding.provider = "openai"`, `COHERE_API_KEY` for `rerank.provider = "cohere"`, `QDRANT_API_KEY` for a hosted Qdrant. Keys go in `.env` (copy `.env.example`), never in `corpus.toml`, which refuses a key-looking field. The demo as shipped needs none. Free and paid options sit side by side in the demo's `corpus.toml`, the paid setting as a comment.
 
-**Your own documents.** Copy `corpora/demo/` to `corpora/<name>/`, replace the files in `documents/`, drop `SOURCES.md`, edit `corpus.toml` (one `[[documents]]` table per file; supported types `.pdf`, `.md`, `.txt`; a local embedding model needs `[embedding] max_tokens`), write your own `eval_set.json`, then run `scripts/ingest.py --corpus corpora/<name>/corpus.toml`. Relative paths are relative to the `corpus.toml`; a misspelled setting is an error that names the field.
+**Your own documents.** Copy `corpora/demo/` to `corpora/<name>/` without its `.index/` folder, replace the files in `documents/`, drop `SOURCES.md`, edit `corpus.toml` (set `name`, which is also the Qdrant collection name; one `[[documents]]` table per file; supported types `.pdf`, `.md`, `.txt`; a local embedding model needs `[embedding] max_tokens`), write your own `eval_set.json`, then run `scripts/ingest.py --corpus corpora/<name>/corpus.toml --rebuild`. Relative paths are relative to the `corpus.toml`; a misspelled setting is an error that names the field.
 
 **Optional GPU.** A machine too small for `qwen3:8b` can rent a GPU: `deploy/modal_vllm.py` serves `Qwen/Qwen3-8B` with vLLM on [Modal](https://modal.com) behind an OpenAI-compatible address (`modal deploy deploy/modal_vllm.py`), and `corpora/demo/corpus.modal.toml` points the demo at it. It needs a key, requires it on every path, and scales to zero after 5 idle minutes; `modal app stop agentic-rag-qwen3` takes it offline.
 

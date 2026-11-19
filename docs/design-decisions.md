@@ -95,7 +95,7 @@ The choices behind agentic-rag-scaffold, each with what goes wrong in this code 
 
 ## What is deliberately not here
 
-A web server or user interface, sign-in and user roles, redaction of internal documents, spoken or avatar answers, highlighting the sentence that backs a claim, nested chapter-and-section paths for books, author-spelling handling and co-author lookups, aliases for document-list values, a search-then-answer path without tools, file attachments, figures and tables, hosting configuration, cost tracking, a batch mode for the model API, heavyweight PDF parsers, staging and promotion of document sets, and per-document hide flags.
+A web server or user interface, sign-in and user roles, file attachments, figures and tables, cost tracking, a batch mode for the model API, heavyweight PDF parsers, and a search-then-answer path without tools.
 
 ## Known limits
 
