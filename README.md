@@ -1,6 +1,8 @@
 # agentic-rag-scaffold
 
-A scaffold for agentic RAG (retrieval-augmented generation): hybrid search over your own documents, a model that picks its own search steps and cites its sources, and an evaluation script. It runs end to end with no API keys.
+A scaffold for agentic RAG: hybrid search over your documents, a model that picks its own search steps and cites sources, and built-in evaluation.
+
+It runs end to end with no API keys.
 
 RAG means that before a language model answers, the program looks up passages from your documents and gives them to the model, so the answer comes from your documents and not from the model's memory. "Agentic" means the model is not handed one fixed search: it is given tools and decides, round by round, which to call.
 
@@ -8,11 +10,17 @@ Two aims shape it. The model is chosen in the setup file, through one connector 
 
 The design comes from my own work and experience building RAG systems.
 
+## Requirements
+
+- Python 3.12 and [uv](https://docs.astral.sh/uv/) (used to make the virtual environment).
+- For the free demo: [Ollama](https://ollama.com) with the `qwen3:8b` model (several GB), plus about 150 MB of small embedding and rerank models, downloaded on first use. `ingest.py` and `search.py` need only Python.
+- For paid models: the API key of each provider you choose (see Configuration).
+
 ## Quickstart (free, no keys)
 
 Embeddings, rerank and the Qdrant index run on your machine. The answer model, question rewriter and judge are `qwen3:8b` served by Ollama. The first run downloads two small open models (about 150 MB) and Ollama's pull downloads the language model (several GB).
 
-Install [Ollama](https://ollama.com) and make sure its server is running (the desktop app starts it; otherwise `ollama serve`), then:
+Make sure the Ollama server is running (the desktop app starts it; otherwise `ollama serve`), then:
 
 ```bash
 ollama pull qwen3:8b
@@ -120,6 +128,10 @@ Tests use no keys and call no hosted service or Ollama: every model, embedding a
 ## Design decisions
 
 Sixteen decisions, each with the choice, what goes wrong without it and where it lives, are in [docs/design-decisions.md](docs/design-decisions.md). Among them: one paragraph is one passage, hybrid search then rerank, `search` takes no query argument so the model cannot search for a paraphrase, a failed reranker is flagged and never silent, one citation numbering per turn, and every score printed with its denominator. The same file lists what is deliberately not here (no web server or user interface, sign-in, or file attachments) and the known limits (PDF tables read as text lines, PDF headings only from the outline, local Qdrant allows one open client, editing a document needs `--rebuild`).
+
+## Contributing and questions
+
+Questions and bug reports go in the repository's issue tracker. Before proposing a change, run the three checks under Testing; the suite must pass and `ruff` and `gitleaks` must be clean.
 
 ## Demo documents and licence note
 
