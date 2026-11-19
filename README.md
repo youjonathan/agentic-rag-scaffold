@@ -4,7 +4,7 @@ A scaffold of design decisions for agentic RAG, learned building a production re
 
 Two aims shape it. The model is chosen in the setup file, through one connector per model family. And every paid piece has a free option, so the demo runs with no keys at all and anyone can try it.
 
-<!-- CREDIT: owner decides how to describe where this design comes from -->
+The design comes from my own work and experience building RAG systems.
 
 RAG means retrieval-augmented generation: before a language model answers, the program looks up passages from your own documents and gives them to the model, so the answer comes from your documents and not from the model's memory. "Agentic" here means the model is not handed one fixed search. It is given a set of tools (search, read inside a document, look up the document list) and decides, round by round, which to call.
 
@@ -398,4 +398,4 @@ The six documents in `corpora/demo/documents/` are public NIST publications and 
 
 ## License
 
-<!-- LICENSE: owner decides -->
+MIT. See `LICENSE`.
