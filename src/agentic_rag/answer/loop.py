@@ -23,20 +23,20 @@ copy of the tool-running logic.
 import logging
 import time
 
-from src.answer.condense import condense_query
-from src.answer.prompt import (
+from agentic_rag.answer.condense import condense_query
+from agentic_rag.answer.prompt import (
     CITATION_MARKER,
     cited_numbers,
     format_sources_list,
     strip_sources_section,
     system_prompt,
 )
-from src.answer.state import TurnState, default_ops
-from src.answer.tools import TOOLS, execute_call, tool_result_content
-from src.config import CorpusConfig
-from src.llm.base import ChatModel
-from src.llm.registry import get_model
-from src.llm.types import Message, ModelReply
+from agentic_rag.answer.state import TurnState, default_ops
+from agentic_rag.answer.tools import TOOLS, execute_call, tool_result_content
+from agentic_rag.config import CorpusConfig
+from agentic_rag.llm.base import ChatModel
+from agentic_rag.llm.registry import get_model
+from agentic_rag.llm.types import Message, ModelReply
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,8 @@ def run_conversation_stream(
     llm = llm or get_model(config.generation)
     ops = ops or default_ops()
     if qdrant_client is None:
-        from src.answer.service import default_qdrant_client  # lazy: service imports this module
+        # lazy: service imports this module
+        from agentic_rag.answer.service import default_qdrant_client
 
         qdrant_client = default_qdrant_client(config)
     if catalog is None:

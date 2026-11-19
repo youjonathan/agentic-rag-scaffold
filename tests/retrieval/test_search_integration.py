@@ -1,7 +1,7 @@
 """`hybrid_search` against an in-memory Qdrant: both legs run and are fused."""
 
-from src.retrieval import search
-from src.retrieval.search import hybrid_search
+from agentic_rag.retrieval import search
+from agentic_rag.retrieval.search import hybrid_search
 from tests.retrieval.conftest import add_passages, make_passage
 
 QUERY_DENSE = [1.0, 0.0, 0.0, 0.0]

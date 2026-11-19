@@ -116,7 +116,7 @@ top_n = 10
 # extra request options sent to the provider exactly as written, on top of what the program
 # sends. What they mean is up to the provider. For provider = "openai_compatible" they go in
 # the request body as extra fields; for provider = "anthropic" they are extra arguments to the
-# messages call and win over src/llm/models.json. They may not repeat what the program sets
+# messages call and win over src/agentic_rag/llm/models.json. They may not repeat what the program sets
 # itself (model, messages, system, max_tokens, tools, tool_choice, stream), and a key-looking
 # field name is refused here as everywhere else. Request options are specific to a provider:
 # when you switch a role to provider = "anthropic", delete or comment out its [<role>.request]
@@ -132,7 +132,7 @@ model = "qwen3:8b"
 # four above (base_url and key_env stay out; the key comes from ANTHROPIC_API_KEY):
 # provider = "anthropic"
 # model = "claude-sonnet-5-5"
-# Sent with each answer request. A Claude model whose entry in src/llm/models.json omits
+# Sent with each answer request. A Claude model whose entry in src/agentic_rag/llm/models.json omits
 # `temperature` (both Claude models named in this file do) is sent none, so with Claude this
 # value changes nothing; a model not listed there at all receives it.
 temperature = 0.2

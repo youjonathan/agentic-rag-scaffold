@@ -3,7 +3,7 @@ import hashlib
 import pytest
 from qdrant_client import QdrantClient
 
-from src.ingest import pipeline
+from agentic_rag.ingest import pipeline
 from tests.ingest.pdf_fixture import make_pdf
 
 TOML = """\
@@ -181,8 +181,8 @@ def test_mismatched_vector_counts_are_an_error_not_a_silent_truncation(setup, mo
 
 @pytest.mark.demo
 def test_demo_corpus_cuts_into_passages_with_the_right_page_keys(demo_config):
-    from src.ingest.chunk import _encoder, chunk_document
-    from src.ingest.parse import parse_document
+    from agentic_rag.ingest.chunk import _encoder, chunk_document
+    from agentic_rag.ingest.parse import parse_document
 
     cap = demo_config.embedding.max_tokens
     for spec in demo_config.documents:
@@ -200,7 +200,7 @@ def test_an_over_limit_passage_in_a_later_document_stops_the_run_before_any_writ
     with rebuild."""
     from tokenizers import Tokenizer, models, pre_tokenizers
 
-    from src import embeddings
+    from agentic_rag import embeddings
 
     config, qdrant, fakes = setup
     pipeline.ingest_corpus(config, report=lambda line: None)

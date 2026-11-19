@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from qdrant_client import models
 
-from src.matching import normalize_heading
+from agentic_rag.matching import normalize_heading
 
 if TYPE_CHECKING:
     from qdrant_client import QdrantClient

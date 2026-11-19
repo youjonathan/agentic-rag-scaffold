@@ -4,8 +4,8 @@ from unittest.mock import MagicMock
 import pytest
 from qdrant_client import QdrantClient, models
 
-from src import store
-from src.config import EmbeddingSettings, QdrantSettings
+from agentic_rag import store
+from agentic_rag.config import EmbeddingSettings, QdrantSettings
 
 EMBEDDING = EmbeddingSettings(provider="local", model="fake", dims=3)
 LOCAL = QdrantSettings(url=None, path=Path("unused"), collection="c")

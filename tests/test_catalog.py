@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.catalog import (
+from agentic_rag.catalog import (
     Catalog,
     CatalogError,
     build_catalog,
@@ -16,7 +16,7 @@ from src.catalog import (
     get_record,
     list_documents,
 )
-from src.config import CorpusConfig, DocumentSpec
+from agentic_rag.config import CorpusConfig, DocumentSpec
 
 
 def _spec(doc_id, title, authors, year, source_type, url=None) -> DocumentSpec:

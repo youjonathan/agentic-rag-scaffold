@@ -5,9 +5,9 @@ import json
 import pytest
 from answer_fakes import ScriptedModel, text_response
 
-from src.evaluation import judge
-from src.llm.base import TransientModelError
-from src.llm.types import Message
+from agentic_rag.evaluation import judge
+from agentic_rag.llm.base import TransientModelError
+from agentic_rag.llm.types import Message
 
 # --- parsing -----------------------------------------------------------------------------
 
@@ -83,7 +83,7 @@ def test_default_judge_fn_uses_the_max_tokens_it_is_given():
 def test_a_full_run_builds_the_judge_with_the_setup_files_max_tokens(demo_config, tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from src.evaluation import runner
+    from agentic_rag.evaluation import runner
 
     seen = {}
 
@@ -92,7 +92,7 @@ def test_a_full_run_builds_the_judge_with_the_setup_files_max_tokens(demo_config
         return lambda prompt: "{}"
 
     monkeypatch.setattr(judge, "default_judge_fn", fake_default_judge_fn)
-    monkeypatch.setattr("src.llm.registry.get_model", lambda settings: object())
+    monkeypatch.setattr("agentic_rag.llm.registry.get_model", lambda settings: object())
     config = replace(demo_config, judge=replace(demo_config.judge, max_tokens=777))
     runner.run(config, [], answer_fn=lambda m, c: {}, out_path=tmp_path / "r.jsonl")
     assert seen == {"max_tokens": 777}

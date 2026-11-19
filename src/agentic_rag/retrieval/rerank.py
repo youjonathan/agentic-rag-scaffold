@@ -11,7 +11,7 @@ import logging
 
 import cohere
 
-from src.config import RerankSettings, api_key
+from agentic_rag.config import RerankSettings, api_key
 
 logger = logging.getLogger(__name__)
 

@@ -2,11 +2,11 @@
 
 import pytest
 
-from src.config import LLM_PROVIDERS, ModelSettings
-from src.llm.anthropic_model import AnthropicModel
-from src.llm.openai_compat_model import OpenAICompatibleModel
-from src.llm.registry import PROVIDERS, get_model
-from src.llm.types import Message
+from agentic_rag.config import LLM_PROVIDERS, ModelSettings
+from agentic_rag.llm.anthropic_model import AnthropicModel
+from agentic_rag.llm.openai_compat_model import OpenAICompatibleModel
+from agentic_rag.llm.registry import PROVIDERS, get_model
+from agentic_rag.llm.types import Message
 
 
 def test_a_tool_message_needs_the_id_of_the_call_it_answers():

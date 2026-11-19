@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from src.llm.types import Message, ModelReply, ToolSpec
+from agentic_rag.llm.types import Message, ModelReply, ToolSpec
 
 
 class ModelError(RuntimeError):
@@ -21,7 +21,7 @@ class TransientModelError(ModelError):
 
 class ChatModel(Protocol):
     """One model, ready to call. A connector is built for one model name (see
-    `src.llm.registry.get_model`), so the name is not a parameter here."""
+    `agentic_rag.llm.registry.get_model`), so the name is not a parameter here."""
 
     def complete(
         self,

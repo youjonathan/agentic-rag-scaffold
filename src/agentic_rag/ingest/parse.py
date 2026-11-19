@@ -25,7 +25,7 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from src.config import DocumentSpec
+from agentic_rag.config import DocumentSpec
 
 BODY_HEADING = "Body"
 

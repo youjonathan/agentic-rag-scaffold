@@ -13,11 +13,11 @@ points behind; ingest with `rebuild=True` after editing a document.
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from src.config import CorpusConfig
-from src.embeddings import check_passages_fit, embed_passages_dense, embed_passages_sparse
-from src.ingest.chunk import chunk_document
-from src.ingest.parse import parse_document
-from src.store import DENSE, SPARSE, create_collection, get_client, upsert_passages
+from agentic_rag.config import CorpusConfig
+from agentic_rag.embeddings import check_passages_fit, embed_passages_dense, embed_passages_sparse
+from agentic_rag.ingest.chunk import chunk_document
+from agentic_rag.ingest.parse import parse_document
+from agentic_rag.store import DENSE, SPARSE, create_collection, get_client, upsert_passages
 
 
 @dataclass(frozen=True)

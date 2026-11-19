@@ -9,11 +9,11 @@ import anthropic
 import httpx
 import pytest
 
-from src.config import ModelSettings
-from src.llm import anthropic_model
-from src.llm.anthropic_model import AnthropicModel, get_client
-from src.llm.base import ModelError, ModelUnavailableError, TransientModelError
-from src.llm.types import Message, ToolCall, ToolSpec
+from agentic_rag.config import ModelSettings
+from agentic_rag.llm import anthropic_model
+from agentic_rag.llm.anthropic_model import AnthropicModel, get_client
+from agentic_rag.llm.base import ModelError, ModelUnavailableError, TransientModelError
+from agentic_rag.llm.types import Message, ToolCall, ToolSpec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REQUEST = httpx.Request("POST", "https://example.invalid/v1/messages")

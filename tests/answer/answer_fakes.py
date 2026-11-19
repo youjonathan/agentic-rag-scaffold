@@ -7,7 +7,7 @@ turn's known-document check accepts them."""
 import itertools
 from types import SimpleNamespace
 
-from src.llm.types import Message, ModelReply, ToolCall
+from agentic_rag.llm.types import Message, ModelReply, ToolCall
 
 PDF_DOC = "nist-ai-100-1"
 OTHER_PDF = "nist-ai-600-1"

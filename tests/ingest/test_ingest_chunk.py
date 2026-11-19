@@ -1,6 +1,6 @@
-from src.config import DocumentSpec
-from src.ingest.chunk import _encoder, chunk_document
-from src.ingest.parse import PageSpan, Paragraph, ParsedDocument, Section
+from agentic_rag.config import DocumentSpec
+from agentic_rag.ingest.chunk import _encoder, chunk_document
+from agentic_rag.ingest.parse import PageSpan, Paragraph, ParsedDocument, Section
 
 SPEC = DocumentSpec(
     id="doc-a", file=None, title="A Title", authors=["Ann Author"], year="2020",
@@ -92,7 +92,7 @@ def test_importing_chunk_loads_no_encoding_until_the_first_split(monkeypatch):
 
     import tiktoken
 
-    from src.ingest import chunk
+    from agentic_rag.ingest import chunk
 
     def refuse(name):
         raise AssertionError("encoding loaded at import")
@@ -101,7 +101,7 @@ def test_importing_chunk_loads_no_encoding_until_the_first_split(monkeypatch):
         m.setattr(tiktoken, "get_encoding", refuse)
         importlib.reload(chunk)  # a fresh import with the loader disabled must still succeed
     importlib.reload(chunk)  # put the module back
-    assert sys.modules["src.ingest.chunk"] is chunk
+    assert sys.modules["agentic_rag.ingest.chunk"] is chunk
 
 
 def test_paragraph_exactly_at_the_cap_is_not_split():

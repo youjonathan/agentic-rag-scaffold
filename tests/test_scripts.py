@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src.store import IndexNotFoundError
+from agentic_rag.store import IndexNotFoundError
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
@@ -119,8 +119,8 @@ def test_run_eval_on_a_missing_index_prints_one_line_and_exits_1(monkeypatch, de
 
 
 def test_a_full_eval_with_an_unavailable_model_prints_one_line_and_exits_1(monkeypatch, demo_config, capsys, tmp_path):
-    import src.answer.service
-    from src.llm.base import ModelUnavailableError
+    import agentic_rag.answer.service
+    from agentic_rag.llm.base import ModelUnavailableError
 
     run_eval = load_script("run_eval")
     entries = tmp_path / "set.json"
@@ -135,14 +135,14 @@ def test_a_full_eval_with_an_unavailable_model_prints_one_line_and_exits_1(monke
         asked.append(messages)
         raise ModelUnavailableError("http://localhost:11434/v1 has no model named 'qwen3:8b' (404).")
 
-    monkeypatch.setattr(src.answer.service, "answer_conversation", down)
+    monkeypatch.setattr(agentic_rag.answer.service, "answer_conversation", down)
     assert run_eval.main(["run", "--out", str(tmp_path / "r.jsonl")]) == 1
     assert capsys.readouterr().out == "Error: http://localhost:11434/v1 has no model named 'qwen3:8b' (404).\n"
     assert len(asked) == 1
 
 
 def test_ask_when_the_model_cannot_be_used_prints_one_line_and_exits_1(ask, monkeypatch, capsys):
-    from src.llm.base import ModelUnavailableError
+    from agentic_rag.llm.base import ModelUnavailableError
 
     def stream(messages, config):
         raise ModelUnavailableError("MY_KEY is not set. Put it in .env (see .env.example).")

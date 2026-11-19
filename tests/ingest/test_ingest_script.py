@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from src.config import REPO_ROOT
+from agentic_rag.config import REPO_ROOT
 
 
 @pytest.fixture

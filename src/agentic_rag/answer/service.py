@@ -2,8 +2,8 @@
 
 import atexit
 
-from src.answer.loop import run_conversation_stream
-from src.config import CorpusConfig
+from agentic_rag.answer.loop import run_conversation_stream
+from agentic_rag.config import CorpusConfig
 
 # One Qdrant client per index for the life of the process. Local mode (an on-disk folder)
 # lets only one client open the folder at a time, and a server client keeps its connections
@@ -18,8 +18,8 @@ def default_qdrant_client(config: CorpusConfig):
     settings = config.qdrant
     key = (settings.url, settings.path, settings.collection)
     if key not in _qdrant_clients:
-        from src.retrieval.qdrant_retry import RetryingClient
-        from src.store import get_client, require_collection
+        from agentic_rag.retrieval.qdrant_retry import RetryingClient
+        from agentic_rag.store import get_client, require_collection
 
         client = get_client(settings)
         # `get_client` returns the plain client. A server client is wrapped here, once, so a

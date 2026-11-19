@@ -16,13 +16,13 @@ from answer_fakes import ScriptedModel, text_response, tool_response
 from evalfakes import fake_judge_fn
 from pdf_fixture import make_pdf
 
-from src.answer.loop import MAX_TOOL_ROUNDS, ROUND_CAP_NOTICE
-from src.answer.service import answer_conversation
-from src.evaluation import runner
-from src.evaluation.report import format_report, summarize
-from src.ingest.pipeline import ingest_corpus
-from src.retrieval import retrieve
-from src.store import get_client
+from agentic_rag.answer.loop import MAX_TOOL_ROUNDS, ROUND_CAP_NOTICE
+from agentic_rag.answer.service import answer_conversation
+from agentic_rag.evaluation import runner
+from agentic_rag.evaluation.report import format_report, summarize
+from agentic_rag.ingest.pipeline import ingest_corpus
+from agentic_rag.retrieval import retrieve
+from agentic_rag.store import get_client
 
 DIMS = 8
 
@@ -123,11 +123,11 @@ def _sparse(text: str) -> dict:
 
 
 def _patch_embedders(monkeypatch):
-    monkeypatch.setattr("src.ingest.pipeline.embed_passages_dense", lambda texts, s: [_dense(t) for t in texts])
-    monkeypatch.setattr("src.ingest.pipeline.embed_passages_sparse", lambda texts: [_sparse(t) for t in texts])
-    monkeypatch.setattr("src.ingest.pipeline.check_passages_fit", lambda texts, s: None)  # no local model here
-    monkeypatch.setattr("src.retrieval.search.embed_query_dense", lambda q, s: _dense(q))
-    monkeypatch.setattr("src.retrieval.search.embed_query_sparse", lambda q: _sparse(q))
+    monkeypatch.setattr("agentic_rag.ingest.pipeline.embed_passages_dense", lambda texts, s: [_dense(t) for t in texts])
+    monkeypatch.setattr("agentic_rag.ingest.pipeline.embed_passages_sparse", lambda texts: [_sparse(t) for t in texts])
+    monkeypatch.setattr("agentic_rag.ingest.pipeline.check_passages_fit", lambda texts, s: None)  # no local model here
+    monkeypatch.setattr("agentic_rag.retrieval.search.embed_query_dense", lambda q, s: _dense(q))
+    monkeypatch.setattr("agentic_rag.retrieval.search.embed_query_sparse", lambda q: _sparse(q))
 
 
 @pytest.fixture

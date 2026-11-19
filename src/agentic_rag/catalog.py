@@ -28,8 +28,8 @@ two spellings of one person are two strings. `distinct_values("author")` says so
 
 from dataclasses import dataclass
 
-from src.config import CorpusConfig
-from src.matching import not_given
+from agentic_rag.config import CorpusConfig
+from agentic_rag.matching import not_given
 
 FILTER_SLOTS = ("author", "year", "year_min", "year_max", "source_type", "title_contains")
 DIMENSIONS = ("author", "year", "source_type", "title")

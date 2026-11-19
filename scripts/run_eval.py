@@ -16,19 +16,19 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from src.config import (  # noqa: E402
+from agentic_rag.config import (  # noqa: E402
     REPO_ROOT,
     load_corpus,
     require_api_keys,
     required_api_keys,
     resolve_corpus_path,
 )
-from src.evaluation import runner  # noqa: E402
-from src.evaluation.report import format_report  # noqa: E402
-from src.llm.base import ModelError  # noqa: E402
-from src.store import IndexNotFoundError  # noqa: E402
+from agentic_rag.evaluation import runner  # noqa: E402
+from agentic_rag.evaluation.report import format_report  # noqa: E402
+from agentic_rag.llm.base import ModelError  # noqa: E402
+from agentic_rag.store import IndexNotFoundError  # noqa: E402
 
 
 def _progress(record: dict) -> None:

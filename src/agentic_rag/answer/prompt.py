@@ -7,7 +7,7 @@ carries no per-rule comments, and the tests in `tests/answer/` pin the rules tha
 
 import re
 
-from src.config import CorpusConfig
+from agentic_rag.config import CorpusConfig
 
 # Words a page field may hold when it carries no real page.
 _NO_PAGE = {"", "none", "null", "undefined", "unknown", "nan", "0"}

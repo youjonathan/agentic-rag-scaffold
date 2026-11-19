@@ -2,12 +2,12 @@
 
 from typing import TYPE_CHECKING
 
-from src.config import CorpusConfig
+from agentic_rag.config import CorpusConfig
 
-# Imported under another name so the package attribute `src.retrieval.rerank` stays the
+# Imported under another name so the package attribute `agentic_rag.retrieval.rerank` stays the
 # submodule, not the function.
-from src.retrieval.rerank import rerank as rerank_passages
-from src.retrieval.search import hybrid_search
+from agentic_rag.retrieval.rerank import rerank as rerank_passages
+from agentic_rag.retrieval.search import hybrid_search
 
 if TYPE_CHECKING:
     from qdrant_client import QdrantClient

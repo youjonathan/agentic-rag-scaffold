@@ -14,7 +14,7 @@ from functools import lru_cache, wraps
 import openai
 from fastembed import SparseTextEmbedding, TextEmbedding
 
-from src.config import EmbeddingSettings, api_key
+from agentic_rag.config import EmbeddingSettings, api_key
 
 logger = logging.getLogger(__name__)
 

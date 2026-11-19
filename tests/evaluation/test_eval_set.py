@@ -9,7 +9,7 @@ import unicodedata
 import pypdf
 import pytest
 
-from src.evaluation import runner
+from agentic_rag.evaluation import runner
 
 KINDS = ("single_passage", "multi_step", "document_list", "follow_up", "not_covered")
 TOOLS = {
@@ -26,7 +26,7 @@ ENTRY_KEYS = {
 
 @pytest.fixture(scope="module")
 def eval_set():
-    from src.config import DEFAULT_CORPUS_PATH, load_corpus
+    from agentic_rag.config import DEFAULT_CORPUS_PATH, load_corpus
 
     config = load_corpus(DEFAULT_CORPUS_PATH)
     header, entries = runner.load_eval_set(config.eval_set)

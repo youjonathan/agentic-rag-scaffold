@@ -2,7 +2,7 @@ import types
 
 import pytest
 
-from src.llm.model_params import _load, joined_text, request_kwargs
+from agentic_rag.llm.model_params import _load, joined_text, request_kwargs
 
 
 def test_sonnet_5_5_sends_between_tools_and_no_temperature():

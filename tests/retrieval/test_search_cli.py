@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.retrieval.qdrant_retry import RetryingClient
+from agentic_rag.retrieval.qdrant_retry import RetryingClient
 
 _SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "search.py"
 
@@ -102,7 +102,7 @@ def test_only_a_server_client_is_wrapped_in_the_retry_client(cli, monkeypatch, c
 
 
 def test_search_script_uses_the_answer_codes_page_label(cli):
-    from src.answer.prompt import page_label
+    from agentic_rag.answer.prompt import page_label
 
     assert cli.page_label is page_label  # one page-label rule, not a second copy
 

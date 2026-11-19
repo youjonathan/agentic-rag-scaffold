@@ -4,18 +4,18 @@ memoized searches, and the seam to the retrieval and catalog functions."""
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
-from src.answer.prompt import page_label
-from src.config import CorpusConfig
+from agentic_rag.answer.prompt import page_label
+from agentic_rag.config import CorpusConfig
 
 
 def default_ops() -> SimpleNamespace:
     """The real retrieval and catalog functions, gathered in one object so a test can hand
     the turn fakes instead (the same names, the same signatures). Imported here, not at the
     top of the module, so importing the answer code needs neither Qdrant nor the catalog."""
-    from src import catalog
-    from src.retrieval import navigate
-    from src.retrieval.rerank import rerank, rerank_degraded
-    from src.retrieval.search import hybrid_search
+    from agentic_rag import catalog
+    from agentic_rag.retrieval import navigate
+    from agentic_rag.retrieval.rerank import rerank, rerank_degraded
+    from agentic_rag.retrieval.search import hybrid_search
 
     return SimpleNamespace(
         hybrid_search=hybrid_search,

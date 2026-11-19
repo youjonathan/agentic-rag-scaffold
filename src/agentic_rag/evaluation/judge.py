@@ -15,8 +15,8 @@ import re
 import time
 from collections.abc import Callable
 
-from src.llm.base import ChatModel, TransientModelError
-from src.llm.types import Message
+from agentic_rag.llm.base import ChatModel, TransientModelError
+from agentic_rag.llm.types import Message
 
 TERMINAL_LABELS = ("answered", "declined", "partial")
 CORRECTNESS_VERDICTS = ("correct", "partially_correct", "incorrect")
@@ -163,7 +163,7 @@ def default_judge_fn(
     max_tokens: int = DEFAULT_JUDGE_MAX_TOKENS,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Callable[[str], str]:
-    """A judge function that sends each prompt to `llm` (build it with `src.llm.registry.get_model`
+    """A judge function that sends each prompt to `llm` (build it with `agentic_rag.llm.registry.get_model`
     from the setup file's `[judge]` table; `max_tokens` is that table's setting). Sampling is as
     deterministic as the model allows."""
 

@@ -1,11 +1,11 @@
 # agentic-rag-scaffold
 
-A document set is described by one `corpora/<name>/corpus.toml`, read by `src/config.py`. Nothing about a document set is hardcoded in `src/`. `README.md` explains the design and gives a reading order.
+A document set is described by one `corpora/<name>/corpus.toml`, read by `src/agentic_rag/config.py`. Nothing about a document set is hardcoded in `src/`. `README.md` explains the design and gives a reading order.
 
 ## Setup
 
 - Python 3.12 venv at `.venv`: `uv venv --python 3.12 .venv`, then `uv pip install -r requirements-dev.txt --python .venv/bin/python`.
-- Imports are `from src... import ...`; pytest puts the repo root and the three test helper folders on the path (`pythonpath` in `pyproject.toml`) and scripts add the repo root to `sys.path`.
+- Imports are `from agentic_rag... import ...`; pytest puts `src` and the three test helper folders on the path (`pythonpath` in `pyproject.toml`) and scripts add `src` to `sys.path`.
 
 ## Scripts (run from the repo root; `--corpus` defaults to `$CORPUS_CONFIG`, else the demo)
 
@@ -40,20 +40,20 @@ Steps 2 and 3, and `run_eval.py run --retrieval-only`, call no language model an
 
 ## Keys
 
-- Keys live in `.env` (gitignored). `.env.example` lists the names with empty values. Keys are read from the environment through `src.config.api_key`, never from a `corpus.toml`; a key-looking field there is refused.
+- Keys live in `.env` (gitignored). `.env.example` lists the names with empty values. Keys are read from the environment through `agentic_rag.config.api_key`, never from a `corpus.toml`; a key-looking field there is refused.
 - Which keys a run needs depends on each role's provider: `anthropic` reads `ANTHROPIC_API_KEY`; `openai_compatible` reads `OPENAI_API_KEY` unless the role's `key_env` names another variable, and `key_env = ""` needs none (the demo's Ollama setting). `key_env` must be an uppercase variable name (`^[A-Z_][A-Z0-9_]*$`); anything else, a pasted key included, is refused at load and never printed. `OPENAI_API_KEY` is also read by `embedding.provider = "openai"`, `COHERE_API_KEY` by `rerank.provider = "cohere"`, `QDRANT_API_KEY` by a hosted Qdrant. The demo as shipped needs no key.
 - Tests never use real keys: `tests/conftest.py` removes the key variables and disables `load_dotenv` for every test, and all model, embedding and rerank calls in tests are mocks or fakes. No test reaches Ollama or any hosted service.
-- Network in tests: no test calls a paid or hosted service. One download exists: tiktoken fetches its `cl100k_base` encoding file the first time text is split on a machine and caches it (`src/ingest/chunk.py` loads it on first use, not at import). Only the tests that chunk text need it: `tests/ingest/test_ingest_chunk.py`, `tests/ingest/test_ingest_pipeline.py` and `tests/test_integration.py`. The rest of the suite runs with no network.
+- Network in tests: no test calls a paid or hosted service. One download exists: tiktoken fetches its `cl100k_base` encoding file the first time text is split on a machine and caches it (`src/agentic_rag/ingest/chunk.py` loads it on first use, not at import). Only the tests that chunk text need it: `tests/ingest/test_ingest_chunk.py`, `tests/ingest/test_ingest_pipeline.py` and `tests/test_integration.py`. The rest of the suite runs with no network.
 
 ## Rules
 
-- One place builds the Anthropic client: `src/llm/anthropic_model.py` (`get_client`). Ruff rule TID251 bans the client classes everywhere else. Each connector in `src/llm/` builds its own SDK client in its own file.
-- The answer loop, the rewriter and the judge use only the neutral types in `src/llm/types.py` and the `ChatModel` interface in `src/llm/base.py`; a provider's request format lives in its connector alone. A new connector is one file plus one line in `PROVIDERS` in `src/llm/registry.py`.
+- One place builds the Anthropic client: `src/agentic_rag/llm/anthropic_model.py` (`get_client`). Ruff rule TID251 bans the client classes everywhere else. Each connector in `src/agentic_rag/llm/` builds its own SDK client in its own file.
+- The answer loop, the rewriter and the judge use only the neutral types in `src/agentic_rag/llm/types.py` and the `ChatModel` interface in `src/agentic_rag/llm/base.py`; a provider's request format lives in its connector alone. A new connector is one file plus one line in `PROVIDERS` in `src/agentic_rag/llm/registry.py`.
 - Each role table (`[generation]`, `[condense]`, `[judge]`) may have a `[<role>.request]` sub-table of request options that a connector sends as written (the chat-completions connector in `extra_body`, the Claude connector merged over `models.json`). The demo sets `reasoning_effort = "none"` there for condense and judge, because qwen3's thinking counts against `max_tokens`; `think = false` has no effect on Ollama's OpenAI-compatible endpoint. Request options belong to one provider: a role switched to `anthropic` drops its `.request` table, and the Claude connector turns an option the SDK rejects into a `ModelUnavailableError` naming it. A request table may not hold headers or transport settings (`extra_headers`, `extra_query`, `extra_body`, `timeout`, `api_key`, `base_url`) or a key-looking name (any spelling, nested tables included). `[judge]` has `max_tokens` (default 300).
 - A call with `tools_enabled=False` sends no tools from the chat-completions connector (Ollama ignores `tool_choice: "none"`); the loop never runs a tool call that such a reply still carries.
-- `src/store.get_client` returns a plain Qdrant client, and makes the local folder only when ingestion passes `create=True`; a missing folder or collection on the query side raises `IndexNotFoundError` (the scripts print it as one line and exit 1). The query side (`src/answer/service.default_qdrant_client`, `scripts/search.py`) wraps a server client in `RetryingClient` once and never a local one. A local Qdrant folder allows one open client at a time, so code that opens one closes it (ingestion does).
+- `src/agentic_rag/store.get_client` returns a plain Qdrant client, and makes the local folder only when ingestion passes `create=True`; a missing folder or collection on the query side raises `IndexNotFoundError` (the scripts print it as one line and exit 1). The query side (`src/agentic_rag/answer/service.default_qdrant_client`, `scripts/search.py`) wraps a server client in `RetryingClient` once and never a local one. A local Qdrant folder allows one open client at a time, so code that opens one closes it (ingestion does).
 - Every relative path in a `corpus.toml` is relative to that file's folder.
-- A local embedding model sets `[embedding] max_tokens` itself (the loader refuses a local setup without it): the model cuts its input at its own limit in its own tokens, and the splitter counts tiktoken tokens. `src/embeddings.py` also refuses any text the local model would cut.
+- A local embedding model sets `[embedding] max_tokens` itself (the loader refuses a local setup without it): the model cuts its input at its own limit in its own tokens, and the splitter counts tiktoken tokens. `src/agentic_rag/embeddings.py` also refuses any text the local model would cut.
 - `docs/demo-run/` files start with the exact command (every flag, `--out` included), the date and the commit.
 - The local Qdrant index of the demo is `corpora/demo/.index/qdrant`; `.gitignore` covers it.
 - Local commits only until the owner says otherwise.

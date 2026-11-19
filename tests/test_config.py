@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from src.config import (
+from agentic_rag.config import (
     DEFAULT_CORPUS_PATH,
     ConfigError,
     CorpusConfig,
@@ -319,7 +319,7 @@ def test_api_key_reads_the_environment(monkeypatch):
 
 def test_api_key_loads_dotenv_lazily(monkeypatch):
     calls = []
-    monkeypatch.setattr("src.config.load_dotenv", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr("agentic_rag.config.load_dotenv", lambda *a, **k: calls.append(1))
     assert calls == []
     api_key("COHERE_API_KEY")
     assert calls == [1]

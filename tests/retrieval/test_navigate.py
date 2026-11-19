@@ -1,6 +1,6 @@
 """Reading inside one document, against an in-memory Qdrant (no payload index needed)."""
 
-from src.retrieval import navigate
+from agentic_rag.retrieval import navigate
 from tests.retrieval.conftest import COLLECTION, add_passages, make_passage
 
 

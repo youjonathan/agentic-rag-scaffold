@@ -3,8 +3,8 @@ import numpy as np
 import openai
 import pytest
 
-from src import embeddings
-from src.config import EmbeddingSettings
+from agentic_rag import embeddings
+from agentic_rag.config import EmbeddingSettings
 
 OPENAI = EmbeddingSettings(provider="openai", model="fake-embed", dims=3, batch_size=2)
 LOCAL = EmbeddingSettings(provider="local", model="fake-local", dims=3, batch_size=2)

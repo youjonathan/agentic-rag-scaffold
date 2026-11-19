@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 from qdrant_client import models
 
-from src.retrieval import search
-from src.retrieval.search import _build_payload_filter, hybrid_search
+from agentic_rag.retrieval import search
+from agentic_rag.retrieval.search import _build_payload_filter, hybrid_search
 
 
 def test_no_constraints_means_no_filter():
@@ -70,7 +70,7 @@ def test_top_k_defaults_to_the_setup_file(monkeypatch, config):
 
 
 def test_every_field_a_search_filters_on_has_a_payload_index():
-    from src.store import KEYWORD_INDEXES
+    from agentic_rag.store import KEYWORD_INDEXES
 
     built = _build_payload_filter(document_ids=["a"], section=["S"])
     assert {c.key for c in built.must} == set(KEYWORD_INDEXES)

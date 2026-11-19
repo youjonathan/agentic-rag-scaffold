@@ -14,12 +14,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from src.answer.loop import run_conversation_stream  # noqa: E402
-from src.config import load_corpus, require_api_keys, required_api_keys, resolve_corpus_path  # noqa: E402
-from src.llm.base import ModelError  # noqa: E402
-from src.store import IndexNotFoundError  # noqa: E402
+from agentic_rag.answer.loop import run_conversation_stream  # noqa: E402
+from agentic_rag.config import load_corpus, require_api_keys, required_api_keys, resolve_corpus_path  # noqa: E402
+from agentic_rag.llm.base import ModelError  # noqa: E402
+from agentic_rag.store import IndexNotFoundError  # noqa: E402
 
 
 def describe_step(entry: dict) -> str:

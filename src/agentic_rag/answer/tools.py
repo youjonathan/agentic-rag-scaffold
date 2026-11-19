@@ -17,9 +17,9 @@ and a plain note.
 
 import json
 
-from src.answer.state import TurnState, passage_view
-from src.llm.types import ToolCall, ToolSpec
-from src.matching import normalize_heading, not_given
+from agentic_rag.answer.state import TurnState, passage_view
+from agentic_rag.llm.types import ToolCall, ToolSpec
+from agentic_rag.matching import normalize_heading, not_given
 
 # Cap on the summed passage text one read call returns, so a long section cannot flood the
 # model's context. The first passage is always returned, whatever its size.

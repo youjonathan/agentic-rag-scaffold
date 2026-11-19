@@ -9,7 +9,7 @@ import uuid
 
 from qdrant_client import QdrantClient, models
 
-from src.config import EmbeddingSettings, QdrantSettings, api_key
+from agentic_rag.config import EmbeddingSettings, QdrantSettings, api_key
 
 logger = logging.getLogger(__name__)
 

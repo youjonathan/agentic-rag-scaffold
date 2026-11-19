@@ -16,13 +16,13 @@ from typing import TYPE_CHECKING, Any
 
 import anthropic
 
-from src.config import api_key, env_name_for_message
-from src.llm.base import ModelUnavailableError, TransientModelError
-from src.llm.model_params import joined_text, request_kwargs
-from src.llm.types import Message, ModelReply, ToolCall, ToolSpec
+from agentic_rag.config import api_key, env_name_for_message
+from agentic_rag.llm.base import ModelUnavailableError, TransientModelError
+from agentic_rag.llm.model_params import joined_text, request_kwargs
+from agentic_rag.llm.types import Message, ModelReply, ToolCall, ToolSpec
 
 if TYPE_CHECKING:
-    from src.config import ModelSettings
+    from agentic_rag.config import ModelSettings
 
 _USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 

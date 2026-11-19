@@ -7,7 +7,7 @@ from pathlib import Path
 
 from answer_fakes import PASSAGES, passage
 
-from src.answer.prompt import (
+from agentic_rag.answer.prompt import (
     CITATION_MARKER,
     cited_numbers,
     format_sources_list,
@@ -16,8 +16,8 @@ from src.answer.prompt import (
     strip_sources_section,
     system_prompt,
 )
-from src.answer.state import CitationRegistry
-from src.answer.tools import ALLOWED_ARGS, TOOLS, tool_result_content, unknown_args
+from agentic_rag.answer.state import CitationRegistry
+from agentic_rag.answer.tools import ALLOWED_ARGS, TOOLS, tool_result_content, unknown_args
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

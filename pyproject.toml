@@ -5,10 +5,10 @@ version = "0.0.0"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
-# Repo root on the import path so tests can `import src...` without packaging. The three test
+# `src` on the import path so tests can `import agentic_rag...` without packaging. The three test
 # folders that hold a helper module imported by bare name (`answer_fakes`, `evalfakes`,
 # `pdf_fixture`) are listed too, so any test file can import them, run alone or with the rest.
-pythonpath = [".", "tests/answer", "tests/evaluation", "tests/ingest"]
+pythonpath = ["src", "tests/answer", "tests/evaluation", "tests/ingest"]
 testpaths = ["tests"]
 markers = ["demo: reads the shipped demo documents (slower than the other unit tests)"]
 
@@ -28,7 +28,7 @@ select = [
     "B",               # bugbear: mutable defaults, silent zip truncation
     "SIM",             # simplify
     "C4",              # comprehension correctness
-    "TID251",          # banned APIs: no Anthropic client built outside src/llm/anthropic_model.py
+    "TID251",          # banned APIs: no Anthropic client built outside src/agentic_rag/llm/anthropic_model.py
 ]
 ignore = [
     # Long lines inside docstrings and comments are the design notes; E501 would
@@ -37,26 +37,26 @@ ignore = [
 ]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"anthropic.Anthropic".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AsyncAnthropic".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.Client".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AsyncClient".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AnthropicBedrock".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AsyncAnthropicBedrock".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AnthropicVertex".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AsyncAnthropicVertex".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AnthropicFoundry".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AsyncAnthropicFoundry".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AnthropicAWS".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic.AsyncAnthropicAWS".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic._client.Anthropic".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
-"anthropic._client.AsyncAnthropic".msg = "Build Claude clients with src.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.Anthropic".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AsyncAnthropic".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.Client".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AsyncClient".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AnthropicBedrock".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicBedrock".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AnthropicVertex".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicVertex".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AnthropicFoundry".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicFoundry".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AnthropicAWS".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic.AsyncAnthropicAWS".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic._client.Anthropic".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
+"anthropic._client.AsyncAnthropic".msg = "Build Claude clients with agentic_rag.llm.anthropic_model.get_client(): one place builds the client."
 
 [tool.ruff.lint.per-file-ignores]
 # Tests legitimately bind values they never read (fixtures asserting a call succeeded).
 "tests/**" = ["F841", "E402", "B007"]
 # The one place allowed to build the SDK client (TID251).
-"src/llm/anthropic_model.py" = ["TID251"]
+"src/agentic_rag/llm/anthropic_model.py" = ["TID251"]
 
 [tool.ruff.format]
 docstring-code-format = false

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.retrieval import rerank as rerank_module
-from src.retrieval.rerank import rerank, rerank_degraded
+from agentic_rag.retrieval import rerank as rerank_module
+from agentic_rag.retrieval.rerank import rerank, rerank_degraded
 
 CANDIDATES = [
     {"chunk_text": "alpha", "title": "Alpha"},

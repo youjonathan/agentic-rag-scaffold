@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from src.config import DocumentSpec
-from src.ingest.parse import BODY_HEADING, parse_document
+from agentic_rag.config import DocumentSpec
+from agentic_rag.ingest.parse import BODY_HEADING, parse_document
 from tests.ingest.pdf_fixture import make_pdf
 
 

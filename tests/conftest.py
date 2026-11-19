@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.config import (
+from agentic_rag.config import (
     CondenseSettings,
     CorpusConfig,
     GenerationSettings,
@@ -28,7 +28,7 @@ def no_real_keys(monkeypatch):
     developer's real `.env` can never reach a test. A test that needs a key sets a fake one."""
     for name in (*_KEY_NAMES, "CORPUS_CONFIG"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr("src.config.load_dotenv", lambda *args, **kwargs: False)
+    monkeypatch.setattr("agentic_rag.config.load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: False)
 
 

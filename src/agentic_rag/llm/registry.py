@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from src.llm.base import ChatModel
+from agentic_rag.llm.base import ChatModel
 
 if TYPE_CHECKING:
-    from src.config import ModelSettings
+    from agentic_rag.config import ModelSettings
 
 
 @dataclass(frozen=True)
@@ -23,9 +23,9 @@ class Provider:
 
 
 PROVIDERS: dict[str, Provider] = {
-    "anthropic": Provider("ANTHROPIC_API_KEY", "src.llm.anthropic_model", "AnthropicModel"),
+    "anthropic": Provider("ANTHROPIC_API_KEY", "agentic_rag.llm.anthropic_model", "AnthropicModel"),
     "openai_compatible": Provider(
-        "OPENAI_API_KEY", "src.llm.openai_compat_model", "OpenAICompatibleModel"
+        "OPENAI_API_KEY", "agentic_rag.llm.openai_compat_model", "OpenAICompatibleModel"
     ),
 }
 

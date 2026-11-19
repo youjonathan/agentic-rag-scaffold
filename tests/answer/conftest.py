@@ -1,7 +1,7 @@
 import pytest
 from answer_fakes import make_ops
 
-from src.answer.loop import run_conversation_stream
+from agentic_rag.answer.loop import run_conversation_stream
 
 
 @pytest.fixture

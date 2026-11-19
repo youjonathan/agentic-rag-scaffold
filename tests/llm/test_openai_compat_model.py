@@ -9,11 +9,11 @@ import httpx
 import openai
 import pytest
 
-from src.config import ModelSettings
-from src.llm import openai_compat_model
-from src.llm.base import ModelUnavailableError, TransientModelError
-from src.llm.openai_compat_model import OpenAICompatibleModel, get_client, split_thinking
-from src.llm.types import Message, ToolCall, ToolSpec
+from agentic_rag.config import ModelSettings
+from agentic_rag.llm import openai_compat_model
+from agentic_rag.llm.base import ModelUnavailableError, TransientModelError
+from agentic_rag.llm.openai_compat_model import OpenAICompatibleModel, get_client, split_thinking
+from agentic_rag.llm.types import Message, ToolCall, ToolSpec
 
 REQUEST = httpx.Request("POST", "http://localhost:11434/v1/chat/completions")
 TOOL = ToolSpec("search", "Search.", {"type": "object", "properties": {"q": {"type": "string"}}})

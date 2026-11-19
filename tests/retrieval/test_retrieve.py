@@ -1,6 +1,6 @@
 """`retrieve` is hybrid search then rerank with the setup file's settings."""
 
-import src.retrieval as retrieval
+import agentic_rag.retrieval as retrieval
 
 
 def test_retrieve_chains_search_and_rerank(monkeypatch, config):

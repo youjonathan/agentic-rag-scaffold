@@ -22,10 +22,10 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from src.answer.prompt import cited_numbers, split_appended_sources
-from src.config import REPO_ROOT, CorpusConfig
-from src.evaluation import judge
-from src.llm.base import ModelUnavailableError
+from agentic_rag.answer.prompt import cited_numbers, split_appended_sources
+from agentic_rag.config import REPO_ROOT, CorpusConfig
+from agentic_rag.evaluation import judge
+from agentic_rag.llm.base import ModelUnavailableError
 
 KINDS = ("single_passage", "multi_step", "document_list", "follow_up", "not_covered")
 CLASSES = ("answerable", "not_covered")
@@ -111,7 +111,8 @@ def load_eval_set(path: str | Path) -> tuple[dict, list[dict]]:
     raises ValueError naming the entry and the field, before anything is run. Deeper checks
     (do the documents and phrases exist) belong to the test that validates the shipped set
     against its documents."""
-    from src.answer.tools import ALLOWED_ARGS  # lazy: the tool names are the answer tools' own
+    # lazy: the tool names are the answer tools' own
+    from agentic_rag.answer.tools import ALLOWED_ARGS
 
     try:
         with open(path, encoding="utf-8") as handle:
@@ -156,7 +157,7 @@ def answer_body(answer: str | None) -> str:
 def parse_cited(answer: str | None, n_sources: int) -> list[int]:
     """Citation numbers used in the answer body (the text before the "Sources Used:" block):
     [3], [3, 5], [3,5], [3-5], [3–5], [3][5]. Only numbers that exist as sources count, and a
-    range wider than 200 is not a citation (see `src.answer.prompt.cited_numbers`)."""
+    range wider than 200 is not a citation (see `agentic_rag.answer.prompt.cited_numbers`)."""
     return cited_numbers(answer_body(answer), n_sources)
 
 
@@ -471,10 +472,10 @@ def run(
     entry, flushed as each finishes so a crash keeps the finished entries). Returns the path.
 
     `answer_fn(messages, config)` returns the answering service's result dict (default:
-    `src.answer.service.answer_conversation`); `judge_fn(prompt)` returns the judge's reply
-    text (default: the `[judge]` model via `src.evaluation.judge.default_judge_fn`). With
+    `agentic_rag.answer.service.answer_conversation`); `judge_fn(prompt)` returns the judge's reply
+    text (default: the `[judge]` model via `agentic_rag.evaluation.judge.default_judge_fn`). With
     `retrieval_only`, neither is used: `retrieve_fn(client, question, config)` (default
-    `src.retrieval.retrieve`) is scored for retrieval only, so a run needs no model and no
+    `agentic_rag.retrieval.retrieve`) is scored for retrieval only, so a run needs no model and no
     paid key with the local providers. Defaults are imported lazily."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -487,16 +488,16 @@ def run(
 
     if retrieval_only:
         if retrieve_fn is None:
-            from src.answer.service import default_qdrant_client
-            from src.retrieval import retrieve
+            from agentic_rag.answer.service import default_qdrant_client
+            from agentic_rag.retrieval import retrieve
 
             retrieve_fn = retrieve
             qdrant_client = qdrant_client or default_qdrant_client(config)
     else:
         if answer_fn is None:
-            from src.answer.service import answer_conversation as answer_fn
+            from agentic_rag.answer.service import answer_conversation as answer_fn
         if judge_fn is None:
-            from src.llm.registry import get_model
+            from agentic_rag.llm.registry import get_model
 
             judge_fn = judge.default_judge_fn(get_model(config.judge), max_tokens=config.judge.max_tokens)
 

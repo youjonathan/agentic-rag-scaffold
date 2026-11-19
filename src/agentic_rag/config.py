@@ -22,15 +22,15 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from src.llm.registry import PROVIDERS
+from agentic_rag.llm.registry import PROVIDERS
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CORPUS_PATH = REPO_ROOT / "corpora" / "demo" / "corpus.toml"
 CORPUS_CONFIG_ENV = "CORPUS_CONFIG"
 
 EMBEDDING_PROVIDERS = ("openai", "local")
 RERANK_PROVIDERS = ("cohere", "local", "none")
-LLM_PROVIDERS = tuple(PROVIDERS)  # the model providers `src/llm/registry.py` has a connector for
+LLM_PROVIDERS = tuple(PROVIDERS)  # the model providers `src/agentic_rag/llm/registry.py` has a connector for
 
 # Document ids become part of passage ids (`{document_id}_s{section}_c{chunk}`), whose
 # separator is an underscore, so an id uses lowercase letters, digits and hyphens only.
@@ -113,7 +113,7 @@ class ModelSettings:
     # provider's default name; "": no key is needed (a local server).
     key_env: str | None = None
     # Extra request options from the role's `[<role>.request]` table, sent to the provider as
-    # they are (see `src/llm/*_model.py` for how each connector sends them).
+    # they are (see `src/agentic_rag/llm/*_model.py` for how each connector sends them).
     request: dict[str, Any] = field(default_factory=dict)
 
     @property

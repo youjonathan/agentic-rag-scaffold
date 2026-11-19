@@ -3,8 +3,8 @@
 import pytest
 from answer_fakes import ScriptedModel, text_response
 
-from src.answer.condense import CONDENSE_SYSTEM_PROMPT, _looks_like_answer, condense_query
-from src.config import CondenseSettings
+from agentic_rag.answer.condense import CONDENSE_SYSTEM_PROMPT, _looks_like_answer, condense_query
+from agentic_rag.config import CondenseSettings
 
 SETTINGS = CondenseSettings(model="claude-haiku-5-5", max_tokens=200)
 FOLLOW_UP = [

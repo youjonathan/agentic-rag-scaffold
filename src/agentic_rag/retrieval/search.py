@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 
 from qdrant_client import models
 
-from src.config import CorpusConfig
-from src.embeddings import embed_query_dense, embed_query_sparse
+from agentic_rag.config import CorpusConfig
+from agentic_rag.embeddings import embed_query_dense, embed_query_sparse
 
 if TYPE_CHECKING:
     from qdrant_client import QdrantClient

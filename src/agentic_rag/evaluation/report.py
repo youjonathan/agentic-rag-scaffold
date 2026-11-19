@@ -14,7 +14,7 @@ import json
 import statistics
 from pathlib import Path
 
-from src.evaluation.runner import KINDS
+from agentic_rag.evaluation.runner import KINDS
 
 SCORE_LABELS = {
     "retrieval_hit": "retrieved a source from an expected document",

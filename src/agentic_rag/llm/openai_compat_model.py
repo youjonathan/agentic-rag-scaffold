@@ -19,12 +19,12 @@ from typing import TYPE_CHECKING, Any
 
 import openai
 
-from src.config import api_key, env_name_for_message
-from src.llm.base import ModelUnavailableError, TransientModelError
-from src.llm.types import Message, ModelReply, ToolCall, ToolSpec
+from agentic_rag.config import api_key, env_name_for_message
+from agentic_rag.llm.base import ModelUnavailableError, TransientModelError
+from agentic_rag.llm.types import Message, ModelReply, ToolCall, ToolSpec
 
 if TYPE_CHECKING:
-    from src.config import ModelSettings
+    from agentic_rag.config import ModelSettings
 
 # The OpenAI-style finish reasons, in the neutral words. Any other value maps to "other".
 _STOP = {

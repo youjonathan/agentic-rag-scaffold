@@ -8,20 +8,20 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from src.answer.prompt import page_label  # noqa: E402  (imports only src.config: light)
-from src.config import (  # noqa: E402
+from agentic_rag.answer.prompt import page_label  # noqa: E402  (imports only agentic_rag.config: light)
+from agentic_rag.config import (  # noqa: E402
     api_key,
     load_corpus,
     require_api_keys,
     required_api_keys,
     resolve_corpus_path,
 )
-from src.retrieval import retrieve  # noqa: E402
-from src.retrieval.qdrant_retry import RetryingClient  # noqa: E402
-from src.retrieval.rerank import rerank_degraded  # noqa: E402
-from src.store import IndexNotFoundError, get_client, require_collection  # noqa: E402
+from agentic_rag.retrieval import retrieve  # noqa: E402
+from agentic_rag.retrieval.qdrant_retry import RetryingClient  # noqa: E402
+from agentic_rag.retrieval.rerank import rerank_degraded  # noqa: E402
+from agentic_rag.store import IndexNotFoundError, get_client, require_collection  # noqa: E402
 
 DEGRADED_LINE = "RERANK DEGRADED: results are in fused-search order, not reranked"
 

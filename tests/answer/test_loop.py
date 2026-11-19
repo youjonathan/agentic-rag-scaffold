@@ -16,9 +16,9 @@ from answer_fakes import (
     tool_results,
 )
 
-from src.answer.loop import MAX_TOOL_ROUNDS, NO_ANSWER_TEXT, REFUSED_TEXT, ROUND_CAP_NOTICE
-from src.answer.prompt import system_prompt
-from src.llm.types import Message, ModelReply, ToolCall
+from agentic_rag.answer.loop import MAX_TOOL_ROUNDS, NO_ANSWER_TEXT, REFUSED_TEXT, ROUND_CAP_NOTICE
+from agentic_rag.answer.prompt import system_prompt
+from agentic_rag.llm.types import Message, ModelReply, ToolCall
 
 
 def test_one_round_answer_with_no_tools(run):
@@ -135,7 +135,7 @@ def test_read_section_cut_gives_next_start(demo_config):
         tool_response(("read_section", {"document_id": PDF_DOC, "section": "Long", "start": 2})),
         text_response("Done."),
     )
-    from src.answer.loop import run_conversation_stream
+    from agentic_rag.answer.loop import run_conversation_stream
 
     events = list(run_conversation_stream(
         [{"role": "user", "content": "q"}], demo_config, llm=llm, condense_llm=llm, qdrant_client=object(), ops=make_ops(big)))
@@ -267,7 +267,7 @@ def test_round_cap_runs_no_pending_calls_and_makes_one_tools_off_call(run, ops):
 
 
 def test_rerank_degraded_surfaces_in_meta_and_service_dict(demo_config):
-    from src.answer.service import answer_conversation
+    from agentic_rag.answer.service import answer_conversation
 
     llm = ScriptedModel(tool_response(("search", {})), text_response("Answer [1]."))
     result = answer_conversation(
@@ -319,7 +319,7 @@ def test_follow_up_is_condensed_and_search_uses_the_rewrite(run, ops):
 
 
 def test_service_dict_has_the_contracted_keys(demo_config):
-    from src.answer.service import answer_conversation
+    from agentic_rag.answer.service import answer_conversation
 
     llm = ScriptedModel(text_response("Hi."))
     result = answer_conversation(
@@ -361,7 +361,7 @@ def test_a_year_in_brackets_does_not_trigger_the_search_first_nudge(run):
 
 
 def test_service_result_carries_all_shown_sources_even_when_the_answer_lists_none(demo_config):
-    from src.answer.service import answer_conversation
+    from agentic_rag.answer.service import answer_conversation
 
     llm = ScriptedModel(tool_response(("search", {})), text_response("Retrieval found no relevant passages."))
     result = answer_conversation(
@@ -392,7 +392,7 @@ def test_a_reply_with_no_text_returns_a_fixed_sentence_and_a_distinct_status(run
 
 
 def test_no_answer_status_flows_to_the_service_result(demo_config):
-    from src.answer.service import answer_conversation
+    from agentic_rag.answer.service import answer_conversation
 
     result = answer_conversation(
         [{"role": "user", "content": "q"}], demo_config, llm=ScriptedModel(text_response("")), condense_llm=None,

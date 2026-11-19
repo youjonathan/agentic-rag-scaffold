@@ -12,11 +12,11 @@ turn is used and `condensed` is False: degrade visibly, never silently.
 
 import logging
 
-from src.answer.prompt import strip_sources_section
-from src.config import CondenseSettings
-from src.llm.base import ChatModel
-from src.llm.registry import get_model
-from src.llm.types import Message
+from agentic_rag.answer.prompt import strip_sources_section
+from agentic_rag.config import CondenseSettings
+from agentic_rag.llm.base import ChatModel
+from agentic_rag.llm.registry import get_model
+from agentic_rag.llm.types import Message
 
 logger = logging.getLogger(__name__)
 

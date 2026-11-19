@@ -17,8 +17,8 @@ import functools
 
 import tiktoken
 
-from src.config import DocumentSpec
-from src.ingest.parse import ParsedDocument
+from agentic_rag.config import DocumentSpec
+from agentic_rag.ingest.parse import ParsedDocument
 
 
 @functools.cache

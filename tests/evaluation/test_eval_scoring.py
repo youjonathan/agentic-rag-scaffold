@@ -3,7 +3,7 @@
 import pytest
 from evalfakes import ALPHA, DOC_A_CHUNK, DOC_B_CHUNK, entry
 
-from src.evaluation.runner import (
+from agentic_rag.evaluation.runner import (
     normalize_text,
     parse_cited,
     passage_matches,

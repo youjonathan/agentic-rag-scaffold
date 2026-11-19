@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 from evalfakes import DOC_A_CHUNK, ENTRIES, fake_answer_fn, fake_judge_fn
 
-from src.evaluation import report, runner
+from agentic_rag.evaluation import report, runner
 
 
 def has(text: str, label: str, fraction: str) -> bool:

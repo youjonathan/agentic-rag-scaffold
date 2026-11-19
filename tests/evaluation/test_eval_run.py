@@ -6,8 +6,8 @@ from dataclasses import replace
 import pytest
 from evalfakes import DOC_A_CHUNK, DOC_B_CHUNK, ENTRIES, fake_answer_fn, fake_judge_fn
 
-from src.evaluation import runner
-from src.llm.base import ModelUnavailableError
+from agentic_rag.evaluation import runner
+from agentic_rag.llm.base import ModelUnavailableError
 
 
 def read(path):
@@ -328,7 +328,7 @@ def test_a_turn_with_no_reply_is_not_judged_and_passes_nothing(demo_config, entr
     assert score["correct"] is False
     assert score["answered_when_answerable"] is (False if kind == "answerable" else None)
     assert score["declined_when_not_covered"] is (False if kind == "not_covered" else None)
-    from src.evaluation import report
+    from agentic_rag.evaluation import report
 
     summary = report.summarize(path)
     assert summary["ran"] == 1  # still counted in the denominators
