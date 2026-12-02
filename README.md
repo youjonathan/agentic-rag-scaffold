@@ -4,7 +4,7 @@ A scaffold for agentic RAG: hybrid search over your documents, a model that pick
 
 It runs end to end with no API keys.
 
-RAG means that before a language model answers, the program looks up passages from your documents and gives them to the model, so the answer comes from your documents and not from the model's memory. "Agentic" means the model is not handed one fixed search: it is given tools and decides, round by round, which to call.
+**RAG** (retrieval-augmented generation): before the model answers, the program finds the relevant passages in your documents and hands them over, so the answer rests on your documents rather than on the model's memory. **Agentic**: instead of running one fixed search, the model gets a set of tools (search, read a section, look up the document list) and decides each round which one to use next.
 
 Two aims shape it. The model is chosen in the setup file, through one connector per model family. And every paid piece has a free option, so the demo runs with no keys at all.
 
